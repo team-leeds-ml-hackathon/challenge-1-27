@@ -108,4 +108,15 @@ and do not import or register the template files themselves.
 - Your own experiments go in your folder; shared code changes get a quick review.
 - Don't commit data, results or keys.
 - New methods: copy a template.
-- One-time setup: `git config core.hooksPath .githooks`
+
+### One-time setup
+
+```text
+git config --unset core.hooksPath   # only if set earlier
+pip install pre-commit
+pre-commit install
+```
+
+After that, a few quick checks run every time you commit. If a check changes a
+file (for example, it clears notebook outputs), the commit stops: run `git add`
+and commit again. That's normal, not an error.
