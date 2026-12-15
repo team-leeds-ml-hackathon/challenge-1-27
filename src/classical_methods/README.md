@@ -70,8 +70,12 @@ The calibration is a one-parameter Gaussian MLE, not an ML model. Regenerate it
 from the repository root with:
 
 ```text
-python -m src.classical_methods.calibration.fit_uq_scale
+python -m src.classical_methods.calibrate_baseline
 ```
+
+`calibrate_baseline.py` is an offline tool and is not imported by the runtime
+notebook. Runtime code loads only `calibration_params.json` through
+`uq_baseline.py`.
 
 The notebook binds the fitted alpha for the currently selected reconstruction
 method. If a new reconstruction method has no calibration entry, run the
@@ -225,11 +229,8 @@ src/classical_methods/
 ├── uq_disagreement.py
 ├── uq_distance.py
 ├── uq_roughness.py
+├── calibration_params.json
+├── calibrate_baseline.py
 ├── template_inpainting.py
-├── template_uq.py
-└── calibration/
-    ├── __init__.py
-    ├── fit_uq_scale.py
-    ├── self_supervised.py
-    └── calibration_params.json
+└── template_uq.py
 ```

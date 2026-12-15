@@ -66,12 +66,12 @@ The current calibration is self-supervised: artificial masks are added inside
 the originally visible parts of the downloaded challenge images, and residuals
 are evaluated only at those newly hidden pixels. Hidden ground truth is never
 used. The protocol and fitted alpha are stored in
-[`src/classical_methods/calibration/calibration_params.json`](src/classical_methods/calibration/calibration_params.json).
+[`src/classical_methods/calibration_params.json`](src/classical_methods/calibration_params.json).
 
 Regenerate the calibration after a reconstruction or data change:
 
 ```text
-python -m src.classical_methods.calibration.fit_uq_scale
+python -m src.classical_methods.calibrate_baseline
 ```
 
 This self-supervised protocol is transductive because it uses the visible
