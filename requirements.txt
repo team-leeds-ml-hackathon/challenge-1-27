@@ -1,18 +1,33 @@
 # Local development environment for Challenge 1.27.
-# Tested with Python 3.13.5 on Windows.
-# Install into a project environment, for example:
-#   python -m venv .venv
-#   .venv\Scripts\python.exe -m pip install -r requirements.txt
+# Tested with Python 3.13 on Windows.
+#
+# One-time setup (Miniforge / conda-forge):
+#   conda create -n hackathon-env -c conda-forge python=3.13
+#   conda activate hackathon-env
+#   pip install -r requirements.txt
+#   pre-commit install
+#
+# Every time you work on the project:
+#   conda activate hackathon-env
+# Or whatever you called your environment
+#
+# ML methods (U-Net, Deep Image Prior, ...) also need:
+#   pip install -r requirements-ml.txt
 
+# Core scientific stack
 numpy==2.5.5
 scipy==1.18.1
 matplotlib==3.11.2
 scikit-image==0.26.0
 pandas==3.1.2
 
-torch==2.15.0
+# Talking to the scoring server
+gradio_client==2.7.2
 
+# Jupyter
 notebook==7.7.0
 ipykernel==7.4.0
 
-gradio_client==2.7.2
+# Development tools (git commit checks)
+pre-commit==4.7.0
+nbstripout==0.9.2

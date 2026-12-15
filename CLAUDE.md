@@ -20,6 +20,7 @@ is described in supplied_materials/Introduction.md.
   trailing spaces or dots.
 - Run code before claiming it works. Explain changes in plain language;
   not everyone on the team codes.
+- If a pre-commit hook fails, fix the cause; never bypass hooks with --no-verify.
 
 ## Prefer
 - Start new methods from the templates (search for template_*.py) and keep
