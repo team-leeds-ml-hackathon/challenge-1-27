@@ -101,3 +101,11 @@ and do not import or register the template files themselves.
 - `data/` is local, gitignored, and must never be committed.
 - Official scoring results are written to `results/<timestamp>/` and are ignored by Git.
 - Official scoring is disabled by default (`SUBMIT = False`).
+
+## How we work
+
+- Work on a branch, open a PR into main.
+- Your own experiments go in your folder; shared code changes get a quick review.
+- Don't commit data, results or keys.
+- New methods: copy a template.
+- One-time setup: `git config core.hooksPath .githooks`
