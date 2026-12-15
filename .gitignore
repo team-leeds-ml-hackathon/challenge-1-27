@@ -236,7 +236,7 @@ supplied_materials/data/
 .DS_Store
 Thumbs.db
 
-# Local datasets and temporary experiment artifacts
+# Downloaded Challenge 1.27 masked data: local only, never commit.
 data/
 datasets/
 results/

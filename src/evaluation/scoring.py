@@ -1,13 +1,18 @@
-"""Helpers for official Challenge 1.27 scoring and result recording."""
+"""Helpers for official Challenge 1.27 scoring and result recording.
+
+UQ means uncertainty quantification. Official result rows are keyed by the
+dataset, reconstruction method, UQ method, and mask group.
+"""
 
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-import json
-import re
 
 import numpy as np
 import pandas as pd
@@ -32,7 +37,7 @@ def validate_predictions(
     *,
     name: str = "predictions",
 ) -> None:
-    """Check the exact payload contract required by the official client."""
+    """Check the official payload contract and the team's mean/std storage conventions."""
 
     missing = [sid for sid in data if sid not in predictions]
     if missing:
@@ -50,10 +55,54 @@ def validate_predictions(
         std = np.asarray(prediction["std"])
         if mean.shape != mask.shape or std.shape != mask.shape:
             raise ValueError(f"{name}[{sid}]: mean/std shape must match the image mask")
-        if not np.isfinite(mean[mask]).all() or not np.isfinite(std[mask]).all():
-            raise ValueError(f"{name}[{sid}]: mean/std must be finite at missing pixels")
+        if not np.isfinite(mean).all() or not np.isfinite(std).all():
+            raise ValueError(f"{name}[{sid}]: mean/std must contain only finite values")
+
+        observed = ~mask
+        original_visible = np.asarray(sample["masked"])[observed]
+        if not np.allclose(mean[observed], original_visible, rtol=1e-6, atol=1e-8):
+            raise ValueError(f"{name}[{sid}]: observed mean values must be preserved")
         if (std[mask] < 0).any():
             raise ValueError(f"{name}[{sid}]: std contains negative values")
+        if not (std[mask] > 0).all():
+            raise ValueError(f"{name}[{sid}]: std must be positive at missing pixels")
+        if not (std[observed] == 0).all():
+            raise ValueError(f"{name}[{sid}]: std must be zero outside the missing mask")
+
+
+def build_predictions(
+    means: Mapping[str, np.ndarray],
+    uncertainties: Mapping[str, Mapping[str, np.ndarray]],
+    uq_name: str,
+) -> dict[str, dict[str, np.ndarray]]:
+    """Assemble the official payload for one uncertainty method without copying arrays."""
+
+    if uq_name not in uncertainties:
+        raise ValueError(f"uncertainty method '{uq_name}' is not available")
+    stds = uncertainties[uq_name]
+    if set(means) != set(stds):
+        raise ValueError(f"{uq_name}: mean and std image ids do not match")
+    return {
+        image_id: {"mean": means[image_id], "std": stds[image_id]}
+        for image_id in means
+    }
+
+
+def prediction_fingerprint(
+    predictions: Mapping[str, Mapping[str, np.ndarray]],
+    data: Mapping[str, Mapping[str, np.ndarray]],
+) -> str:
+    """Hash exactly the values that the official client sends for scoring."""
+
+    packed = ch.pack_predictions(predictions, data)
+    digest = hashlib.sha256()
+    for key in sorted(packed):
+        values = np.ascontiguousarray(packed[key], dtype="<f4")
+        digest.update(key.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(values.tobytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def create_run_directory(
