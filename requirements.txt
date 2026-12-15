@@ -1,0 +1,18 @@
+# Local development environment for Challenge 1.27.
+# Tested with Python 3.13.5 on Windows.
+# Install into a project environment, for example:
+#   python -m venv .venv
+#   .venv\Scripts\python.exe -m pip install -r requirements.txt
+
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+scikit-image==0.26.0
+pandas==3.1.2
+
+torch==2.15.0
+
+notebook==7.7.0
+ipykernel==7.4.0
+
+gradio_client==2.7.2
