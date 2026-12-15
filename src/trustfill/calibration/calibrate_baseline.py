@@ -17,7 +17,7 @@ The protocol uses currently visible pixels of the downloaded challenge images:
 
 Run from the repository root with:
 
-    python -m src.classical_methods.calibrate_baseline
+    python -m trustfill.calibration.calibrate_baseline
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def build_self_supervised_samples(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Create calibration samples from originally visible pixels of one dataset.
 
-    ``data`` and ``manifest`` are the mappings returned by the dataloader for one
+    ``data`` and ``manifest`` are the mappings returned by ``trustfill.data.load_dataset`` for one
     dataset. The reconstructor receives the original masked image and the union
     of the original and artificial masks. The caller remains responsible for
     combining samples across datasets and for fitting the scale.
@@ -228,8 +228,8 @@ def fit_global_scale(
 
 
 def _main() -> None:
-    from src.classical_methods import RECONSTRUCTORS
-    from src.dataloader import DATA_DIR, DATASET_NAMES, load_dataset
+    from trustfill import RECONSTRUCTORS
+    from trustfill.data import DATA_DIR, DATASET_NAMES, load_dataset
 
     parser = argparse.ArgumentParser(
         description="Fit residual-calibrated baseline alpha from self-supervised masks."

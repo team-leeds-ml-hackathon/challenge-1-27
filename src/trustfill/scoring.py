@@ -2,6 +2,11 @@
 
 UQ means uncertainty quantification. Official result rows are keyed by the
 dataset, reconstruction method, UQ method, and mask group.
+
+All contact with the scoring server goes through the organisers' client in
+``trustfill._vendor.scoring_client``. ``download_dataset`` and
+``score_official`` call it with the repository's ``data/`` folder, so the
+result does not depend on the current working directory.
 """
 
 from __future__ import annotations
@@ -17,7 +22,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from supplied_materials import scoring_client as ch
+from ._vendor import scoring_client as ch
+from .data import DATA_DIR
 
 OFFICIAL_METRICS = list(ch.METRICS)
 SCORE_COLUMNS = [
@@ -29,6 +35,33 @@ SCORE_COLUMNS = [
     "n",
     *OFFICIAL_METRICS,
 ]
+
+
+def download_dataset(dataset: str) -> None:
+    """Download one masked dataset into data/ (skipped if already there)."""
+
+    ch.get_data(dataset, data_dir=str(DATA_DIR))
+
+
+def score_official(
+    predictions: Mapping[str, Mapping[str, np.ndarray]],
+    dataset: str,
+    *,
+    maps_per_group: int,
+) -> dict[str, Any]:
+    """Send one prediction set to the official scoring server and return its result.
+
+    Nothing is printed or shown; the caller saves the result.
+    """
+
+    return ch.check(
+        predictions,
+        dataset,
+        data_dir=str(DATA_DIR),
+        verbose=False,
+        show_maps=False,
+        maps_per_group=maps_per_group,
+    )
 
 
 def validate_predictions(
