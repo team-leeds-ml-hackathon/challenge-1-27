@@ -107,13 +107,12 @@ def prediction_fingerprint(
 
 def create_run_directory(
     results_dir: str | Path,
-    day: str,
     timestamp: str | None = None,
 ) -> tuple[Path, str]:
-    """Create ``results/<day>/<timestamp>`` and return the path and label."""
+    """Create ``results/<timestamp>`` and return the path and label."""
 
     stamp = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir = Path(results_dir) / day / stamp
+    run_dir = Path(results_dir) / stamp
     run_dir.mkdir(parents=True, exist_ok=False)
     return run_dir, stamp
 
