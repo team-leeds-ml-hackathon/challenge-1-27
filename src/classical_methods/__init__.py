@@ -6,12 +6,11 @@ method IDs to them; it must not contain method implementations.
 
 The UQ methods are independent of the baseline. The baseline uses calibrated
 residual-error scaling and contains no mask-kind factors. Its alpha is loaded
-from ``calibration/calibration_params.json`` for the current reconstructor.
+from ``calibration_params.json`` for the current reconstructor.
 """
 
 from .biharmonic import reconstruct as biharmonic_reconstruct
-from .calibration import load_calibrated_alpha
-from .uq_baseline import make_calibrated_baseline
+from .uq_baseline import load_calibrated_alpha, make_calibrated_baseline
 from .uq_disagreement import estimate_std as disagreement_std
 from .uq_distance import estimate_std as distance_std
 from .uq_roughness import estimate_std as roughness_std
