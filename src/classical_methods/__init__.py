@@ -10,9 +10,11 @@ from ``calibration_params.json`` for the current reconstructor.
 """
 
 from .biharmonic import reconstruct as biharmonic_reconstruct
+from .gp import reconstruct as gp_reconstruct
 from .uq_baseline import load_calibrated_alpha, make_calibrated_baseline
 from .uq_disagreement import estimate_std as disagreement_std
 from .uq_distance import estimate_std as distance_std
+from .uq_gp import estimate_std as gp_std
 from .uq_roughness import estimate_std as roughness_std
 
 # Registration requirement for a new inpainting method:
@@ -20,6 +22,7 @@ from .uq_roughness import estimate_std as roughness_std
 #   RECONSTRUCTORS["<method>"] = <method>_reconstruct
 RECONSTRUCTORS = {
     "biharmonic": biharmonic_reconstruct,
+    "gp": gp_reconstruct,
 }
 
 # Registration requirement for a new UQ method:
@@ -31,6 +34,7 @@ METHODS = {
     "distance": distance_std,
     "roughness": roughness_std,
     "disagreement": disagreement_std,
+    "gp": gp_std,
 }
 
 # The calibrated baseline is per reconstruction method. The notebook binding
@@ -53,5 +57,7 @@ __all__ = [
     "biharmonic_reconstruct",
     "disagreement_std",
     "distance_std",
+    "gp_reconstruct",
+    "gp_std",
     "roughness_std",
 ]
