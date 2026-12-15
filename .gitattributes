@@ -1,0 +1,4 @@
+# Store text files in git with LF line endings, whatever your editor uses.
+# Without this, Windows editors (CRLF) make every line of a file look changed.
+# Git detects binary files (images, .npz) by itself and leaves them alone.
+* text=auto
