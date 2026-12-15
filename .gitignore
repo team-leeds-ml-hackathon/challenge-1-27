@@ -224,3 +224,53 @@ __marimo__/
 
 # Project materials
 supplied_materials/data/
+
+# Local IDE / editor settings
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Local datasets and temporary experiment artifacts
+data/
+datasets/
+results/
+checkpoints/
+runs/
+outputs/
+artifacts/
+wandb/
+mlruns/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Model weights and serialized model artifacts
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.h5
+*.hdf5
+
+# Local credentials and secrets (keep an example file if one is added later)
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*.token
+kaggle.json
+.netrc
+credentials*.json
+secrets/
