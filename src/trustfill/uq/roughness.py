@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-from ._uq_common import _finalize_std, _observed_scale, _prepare_inputs
+from ._common import _finalize_std, _observed_scale, _prepare_inputs
 
 
 def estimate_std(

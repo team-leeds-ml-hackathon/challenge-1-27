@@ -9,21 +9,21 @@ residual-error scaling and contains no mask-kind factors. Its alpha is loaded
 from ``calibration_params.json`` for the current reconstructor.
 """
 
-from .biharmonic import reconstruct as biharmonic_reconstruct
-from .uq_baseline import load_calibrated_alpha, make_calibrated_baseline
-from .uq_disagreement import estimate_std as disagreement_std
-from .uq_distance import estimate_std as distance_std
-from .uq_roughness import estimate_std as roughness_std
+from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
+from .uq.baseline import load_calibrated_alpha, make_calibrated_baseline
+from .uq.disagreement import estimate_std as disagreement_std
+from .uq.distance import estimate_std as distance_std
+from .uq.roughness import estimate_std as roughness_std
 
 # Registration requirement for a new inpainting method:
-#   from .<module> import reconstruct as <method>_reconstruct
+#   from .reconstruct.<module> import reconstruct as <method>_reconstruct
 #   RECONSTRUCTORS["<method>"] = <method>_reconstruct
 RECONSTRUCTORS = {
     "biharmonic": biharmonic_reconstruct,
 }
 
 # Registration requirement for a new UQ method:
-#   from .uq_<module> import estimate_std as <method>_std
+#   from .uq.<module> import estimate_std as <method>_std
 #   METHODS["<method>"] = <method>_std
 #
 # UQ methods must not import or depend on the baseline module.
