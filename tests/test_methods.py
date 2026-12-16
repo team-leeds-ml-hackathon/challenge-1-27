@@ -4,9 +4,12 @@ No challenge data is needed. The images are small made-up surfaces, so the test
 only checks that methods return sensible arrays, not that they are accurate.
 """
 
-import numpy as np
+import importlib
 
-from trustfill import JOINT_METHODS, RECONSTRUCTORS, TRAINED_METHODS, UQ_METHODS
+import numpy as np
+import pytest
+
+from trustfill import JOINT_METHODS, ML_METHODS, RECONSTRUCTORS, TRAINED_METHODS, UQ_METHODS
 from trustfill.calibration.samples import make_self_supervised_samples
 from trustfill.interface import Prediction, Sample, make_infos
 from trustfill.pipeline import pair, run_method
@@ -123,6 +126,17 @@ def test_every_joint_and_trained_method_keeps_the_output_contract():
         check_joint_method(predict, name)
     for name, method_class in TRAINED_METHODS.items():
         check_trained_method(method_class, name)
+
+
+def test_every_available_ml_method_keeps_the_output_contract():
+    # ML methods need trained weights that are not in git, so only the ones
+    # whose weights are on this machine can be run.
+    available = {name: predict for name, predict in ML_METHODS.items()
+                 if importlib.import_module(predict.__module__).is_available()}
+    if not available:
+        pytest.skip("no ML method has its trained weights on this machine")
+    for name, predict in available.items():
+        check_joint_method(predict, name)
 
 
 def test_the_checks_work_for_a_dummy_joint_and_trained_method():
