@@ -5,7 +5,8 @@ from __future__ import annotations
 import numpy as np
 from scipy.ndimage import distance_transform_edt
 
-from ._uq_common import _finalize_std, _observed_scale, _prepare_inputs
+from ..interface import ImageInfo
+from ._common import _finalize_std, _observed_scale, _prepare_inputs
 
 
 def estimate_std(
@@ -13,7 +14,7 @@ def estimate_std(
     mask: np.ndarray,
     mean: np.ndarray,
     *,
-    mask_kind: str,
+    info: ImageInfo,
 ) -> np.ndarray:
     """Make uncertainty grow with distance from the nearest observed pixel."""
 

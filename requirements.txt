@@ -1,19 +1,20 @@
 # Local development environment for Challenge 1.27.
-# Tested with Python 3.13.5 on Windows.
-# Install into a project environment, for example:
-#   python -m venv .venv
-#   .venv\Scripts\python.exe -m pip install -r requirements.txt
-
-numpy==2.5.5
-scipy==1.18.1
-matplotlib==3.11.2
-scikit-image==0.26.0
-scikit-learn==1.8.0
-pandas==3.1.2
-
-torch==2.15.0
-
-notebook==7.7.0
-ipykernel==7.4.0
-
-gradio_client==2.7.2
+# Tested with Python 3.13 on Windows.
+#
+# One-time setup (Miniforge / conda-forge), from the repository root:
+#   conda create -n hackathon-env -c conda-forge python=3.13
+#   conda activate hackathon-env
+#   pip install -r requirements.txt
+#   pre-commit install
+#
+# Every time you work on the project:
+#   conda activate hackathon-env
+# Or whatever you called your environment
+#
+# ML methods (U-Net, Deep Image Prior, ...) also need:
+#   pip install -r requirements-ml.txt
+#
+# The dependency list itself (with pinned versions) is in pyproject.toml.
+# This line installs the trustfill package in editable mode, so code changes
+# take effect without reinstalling, plus the notebook, test and commit tools.
+-e .[dev]

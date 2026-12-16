@@ -274,3 +274,11 @@ kaggle.json
 .netrc
 credentials*.json
 secrets/
+
+# Error maps from the scoring server contain ground truth: never commit or train on them.
+# The organisers' save_error_maps() writes to error_maps/ in the current folder by default.
+error_maps/
+
+# Windows / OneDrive folder settings and Office lock files
+desktop.ini
+~$*

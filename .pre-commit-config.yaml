@@ -1,0 +1,20 @@
+# Checks that run automatically on every `git commit`.
+# One-time setup: pip install pre-commit && pre-commit install
+# supplied_materials/ holds the organisers' files: never change them.
+exclude: ^supplied_materials/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: no-commit-to-branch  # work on a branch, never commit to main
+        args: [--branch, main]
+      - id: check-added-large-files  # keeps data and model files out of git
+        args: [--maxkb=1000]
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: https://github.com/kynan/nbstripout
+    rev: 0.9.2
+    hooks:
+      - id: nbstripout  # clears notebook outputs before they are committed
