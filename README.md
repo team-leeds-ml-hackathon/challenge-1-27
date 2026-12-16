@@ -44,6 +44,9 @@ How methods work, how to add one, and how calibration works:
 
 - Open [`notebooks/01_dev_pipeline.ipynb`](notebooks/01_dev_pipeline.ipynb).
 - The selected dataset is downloaded into `data/` the first time.
+- Calibration is on by default (`USE_CALIBRATION = True`). Section 05 scores
+  the methods locally on self-supervised samples, without the server.
+- After editing code in `src/trustfill/`, restart the kernel and run all cells.
 - Official scoring is off by default (`SUBMIT = False`). Results go to
   `results/<timestamp>/`.
 - `data/` and `results/` stay on your computer: they are ignored by Git.
