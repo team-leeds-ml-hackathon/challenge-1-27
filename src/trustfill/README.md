@@ -24,6 +24,7 @@ src/trustfill/
 │   ├── _common.py       shared input/output checks (not a method)
 │   └── template_uq.py
 ├── joint/               methods that return mean and std together
+│   ├── gp.py            Gaussian process (slow: about 10 s per image)
 │   ├── template_joint.py
 │   └── template_trained.py   for methods that learn from data first
 ├── calibration/         offline calibration: one std scale per mask kind
@@ -197,6 +198,8 @@ the datasets in `data/`; it stops if one is missing):
 ```text
 python -m trustfill.calibration.calibrate                        # all registered UQ and joint methods
 python -m trustfill.calibration.calibrate --uq distance --joint  # just one
+python -m trustfill.calibration.calibrate --joint               # all UQ methods, skip the GP
+python -m trustfill.calibration.calibrate --uq --joint gp        # just the GP (about 70 minutes)
 ```
 
 Trained methods aren't calibrated by this script yet, because they need to be
