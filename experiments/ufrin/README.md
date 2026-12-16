@@ -196,3 +196,35 @@ groups are the merged Rajan `Fig1 1c`/`Fig2 2a` panels and the afMLevel
 1042-1048 run; the split is written to `split.json`. Validation uses only base
 maps. The full split and calibration protocol are in the design document and
 the unit tests.
+
+## U-FRIN Hard-mask FT
+
+The hard-mask fine-tune starts from the external-only best checkpoint and
+changes only the training mask distribution, the learning rate, and the
+checkpoint-selection criterion. It writes to a new directory and never
+overwrites the original run.
+
+```powershell
+$py = "$env:USERPROFILE\AppData\Local\anaconda3\envs\trust_the_fill\python.exe"
+& $py -m experiments.ufrin.finetune `
+    --base-run "results\ufrin\cpu_seed0" `
+    --out-dir "results\ufrin\hardmask_ft_seed0" `
+    --epochs 20 `
+    --eval-every 2 `
+    --device cpu
+```
+
+The real target cutoff masks all miss exactly the bottom 77 rows. The
+experiment therefore uses the `actual` cutoff distribution (60 % exactly 77
+rows, 20 % 65-76, 20 % 78-96) rather than the original 16-96 exploratory plan.
+Lakes are stratified so about half contain an interior point more than 16
+pixels from the nearest known pixel. Kind sampling is 35 % cutoff, 30 % lakes,
+12 % scan_lines, 9 % blobs, 7 % random_lines and 7 % dropped_pixels.
+
+Candidate checkpoints are evaluated every two epochs on the fixed external
+validation masks. Selection uses
+`0.5 * cutoff_NRMSE + 0.5 * lakes_NRMSE`; overall NRMSE, CRPS and coverage are
+also recorded. The original epoch-50 checkpoint is evaluated as epoch 0 and
+remains untouched. After selection, target self-supervised metrics and fresh
+per-kind calibration scales are written to the fine-tune directory. The
+target official test is not used to choose a checkpoint.
