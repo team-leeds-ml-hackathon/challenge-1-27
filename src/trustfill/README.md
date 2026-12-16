@@ -153,7 +153,9 @@ predictor = calibrated(pair(reconstruct, UQ_METHODS["distance"]), scale_per_kind
    (register the class itself for trained methods).
 
 4. Run `pytest`, then select the method ID in the notebook
-   (`RECONSTRUCTION_METHOD`, or `SELECTED_UQ_METHODS` / `SUBMIT_UQ_METHODS`).
+   (`RECONSTRUCTION_METHOD`, `SELECTED_UQ_METHODS` or `SELECTED_JOINT_METHODS`,
+   and `SUBMIT_METHODS` to send it for scoring). Trained methods can't be
+   selected in the notebook yet.
 
 Don't register the template files themselves. After adding a UQ or joint
 method, calibrate it (see below).
