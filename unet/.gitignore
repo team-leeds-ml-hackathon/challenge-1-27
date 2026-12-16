@@ -1,0 +1,10 @@
+# Data: downloaded or rebuilt by the scripts, never committed (see README.md)
+raw_scans/
+training_data/
+# hackathon data, from the organisers' server
+competition_data/
+
+# Python and Jupyter clutter
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
