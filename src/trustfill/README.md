@@ -7,7 +7,7 @@ repeat the same rules as comments, so you can work from the file you copied.
 
 ```text
 src/trustfill/
-├── __init__.py          registries: RECONSTRUCTORS, UQ_METHODS, JOINT_METHODS, TRAINED_METHODS
+├── __init__.py          registries: RECONSTRUCTORS, UQ_METHODS, JOINT_METHODS, TRAINED_METHODS, ML_METHODS
 ├── interface.py         ImageInfo, Prediction, Sample: the types every method uses
 ├── pipeline.py          runs a method on a dataset and enforces the output rules
 ├── local_scoring.py     score a method locally on self-supervised samples (no server)
@@ -27,6 +27,10 @@ src/trustfill/
 │   ├── gp.py            Gaussian process (slow: about 10 s per image)
 │   ├── template_joint.py
 │   └── template_trained.py   for methods that learn from data first
+├── ml/                  models trained beforehand (weights not in git)
+│   ├── residual_learning_unet_crps.py   UNet from residual_learning/ (chosen on CRPS)
+│   ├── residual_learning_unet_avg.py    the same UNet, chosen on the 9-metric average
+│   └── template_ml.py
 ├── calibration/         offline calibration: one std scale per mask kind
 │   ├── samples.py       self-supervised samples (extra hidden pixels)
 │   ├── calibrate.py     fits the scales; run as a script
@@ -37,7 +41,7 @@ src/trustfill/
 
 ## Method interface
 
-There are four kinds of method. Pick the one that fits and copy its template.
+There are five kinds of method. Pick the one that fits and copy its template.
 
 ```python
 # reconstruct/<method_id>.py: fill the gaps
@@ -53,7 +57,17 @@ def predict(masked_image, mask, *, info) -> Prediction(mean, std)
 class MyMethod:
     def fit(self, samples): ...                              # called once
     def predict(self, masked_image, mask, *, info) -> Prediction(mean, std)
+
+# ml/<method_id>.py: a model trained beforehand, outside the pipeline
+def is_available() -> bool                                   # are its weights on this machine?
+def predict(masked_image, mask, *, info) -> Prediction(mean, std)
 ```
+
+ML methods work like joint methods, with three differences: their weights
+are never committed, so `is_available()` says whether they are on this
+machine (the tests skip the method when they aren't); they apply their own
+std scaling, so the team calibration leaves them alone; and their training
+lives in the owner's own folder (e.g. `residual_learning/`).
 
 Inputs:
 
@@ -114,7 +128,7 @@ predictions = run_method(predictor, data, infos, method_name="biharmonic+distanc
 # predictions = {image_id: {"mean": ..., "std": ...}}, ready for scoring
 ```
 
-A joint method is already a predictor. For a trained method:
+A joint or ML method is already a predictor. For a trained method:
 `model = MyMethod(); model.fit(samples); predictor = model.predict`.
 
 `run_method` puts the observed pixels back into `mean` and sets `std` to 0 at
@@ -149,11 +163,12 @@ predictor = calibrated(pair(reconstruct, UQ_METHODS["distance"]), scale_per_kind
    UQ_METHODS["my_method"] = my_method_std
    ```
 
-   Use `RECONSTRUCTORS`, `UQ_METHODS`, `JOINT_METHODS` or `TRAINED_METHODS`
+   Use `RECONSTRUCTORS`, `UQ_METHODS`, `JOINT_METHODS`, `TRAINED_METHODS` or `ML_METHODS`
    (register the class itself for trained methods).
 
 4. Run `pytest`, then select the method ID in the notebook
-   (`RECONSTRUCTION_METHOD`, `SELECTED_UQ_METHODS` or `SELECTED_JOINT_METHODS`,
+   (`RECONSTRUCTION_METHOD`, `SELECTED_UQ_METHODS`, `SELECTED_JOINT_METHODS` or
+   `SELECTED_ML_METHODS`,
    and `SUBMIT_METHODS` to send it for scoring). Trained methods can't be
    selected in the notebook yet.
 
@@ -205,7 +220,8 @@ python -m trustfill.calibration.calibrate --uq --joint gp        # just the GP (
 ```
 
 Trained methods aren't calibrated by this script yet, because they need to be
-fitted first. The notebook never runs the calibration; it only reads the JSON.
+fitted first. ML methods aren't calibrated here at all: they scale their own
+std. The notebook never runs the calibration; it only reads the JSON.
 
 ## Local self-supervised score
 
