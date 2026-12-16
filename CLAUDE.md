@@ -39,3 +39,5 @@ changing it. Dependencies and their versions are listed in pyproject.toml.
 - Put reusable code in modules, long training in scripts, and clear
   notebook outputs before committing.
 - Set seeds and note key settings.
+- Add type hints to every function in src/trustfill/ (plain types:
+  np.ndarray, str, float, list[...], our dataclasses). Optional in experiments/.

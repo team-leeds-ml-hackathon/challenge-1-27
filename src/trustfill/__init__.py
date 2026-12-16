@@ -1,57 +1,32 @@
-"""Method registries for classical inpainting and uncertainty quantification.
+"""Method registries: the lists of methods the notebook and tests can use.
 
-UQ means uncertainty quantification. Each method lives in its own module and
-exposes one standard function. This file only imports the functions and maps
-method IDs to them; it must not contain method implementations.
-
-The UQ methods are independent of the baseline. The baseline uses calibrated
-residual-error scaling and contains no mask-kind factors. Its alpha is loaded
-from ``calibration_params.json`` for the current reconstructor.
+Each method lives in its own file. This file only imports the methods and
+gives each one a name (its "method ID"). See src/trustfill/README.md.
 """
 
 from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
-from .uq.baseline import load_calibrated_alpha, make_calibrated_baseline
+from .uq.baseline import estimate_std as baseline_std
 from .uq.disagreement import estimate_std as disagreement_std
 from .uq.distance import estimate_std as distance_std
 from .uq.roughness import estimate_std as roughness_std
 
-# Registration requirement for a new inpainting method:
-#   from .reconstruct.<module> import reconstruct as <method>_reconstruct
-#   RECONSTRUCTORS["<method>"] = <method>_reconstruct
+# Reconstruction methods: reconstruct(masked_image, mask, *, info) -> mean
 RECONSTRUCTORS = {
     "biharmonic": biharmonic_reconstruct,
 }
 
-# Registration requirement for a new UQ method:
-#   from .uq.<module> import estimate_std as <method>_std
-#   METHODS["<method>"] = <method>_std
-#
-# UQ methods must not import or depend on the baseline module.
-METHODS = {
+# Uncertainty methods: estimate_std(masked_image, mask, mean, *, info) -> std
+# Their std is scaled per mask kind by calibration (trustfill.calibration).
+UQ_METHODS = {
+    "baseline": baseline_std,
     "distance": distance_std,
     "roughness": roughness_std,
     "disagreement": disagreement_std,
 }
 
-# The calibrated baseline is per reconstruction method. The notebook binding
-# rebinds it for the currently selected reconstructor; this package-level
-# registration provides the biharmonic default for direct imports.
-try:
-    _baseline_alpha = load_calibrated_alpha("biharmonic", "baseline")
-except (FileNotFoundError, KeyError):
-    _baseline_alpha = None
-if _baseline_alpha is not None:
-    METHODS["baseline"] = make_calibrated_baseline(_baseline_alpha)
+# Joint methods: predict(masked_image, mask, *, info) -> Prediction(mean, std)
+JOINT_METHODS = {}
 
-# Backward-compatible dictionary alias for the UQ registry.
-UQ_METHODS = METHODS
-
-__all__ = [
-    "METHODS",
-    "RECONSTRUCTORS",
-    "UQ_METHODS",
-    "biharmonic_reconstruct",
-    "disagreement_std",
-    "distance_std",
-    "roughness_std",
-]
+# Trained methods: classes with fit(samples) and predict(masked_image, mask, *, info).
+# Register the class itself, not an instance.
+TRAINED_METHODS = {}
