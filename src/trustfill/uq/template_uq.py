@@ -1,13 +1,14 @@
 """Template for a new UQ (uncertainty quantification) method.
 
-Copy this file to ``uq_<method_id>.py`` in this directory, implement
-``estimate_std``, and register the resulting function in ``__init__.py``:
+Copy this file to ``<method_id>.py`` in this directory (``src/trustfill/uq/``),
+implement ``estimate_std``, and register the resulting function in
+``src/trustfill/__init__.py``:
 
-    from .uq_<method_id> import estimate_std as <method_id>_std
+    from .uq.<method_id> import estimate_std as <method_id>_std
     METHODS["<method_id>"] = <method_id>_std
 
 Do not import or register this template file itself. Your UQ method must be
-independent of the baseline: do not import ``uq_baseline.py`` or the baseline
+independent of the baseline: do not import ``uq/baseline.py`` or the baseline
 calibration, and do not encode baseline mask-kind factors.
 """
 

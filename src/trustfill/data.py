@@ -14,10 +14,11 @@ The ``manifest`` mapping is also a dictionary keyed by image ID. Every entry
 provides ``mask_kind`` and ``missing_fraction`` metadata used by the uncertainty
 methods and the dataset summary.
 
-The official scoring client is the source of truth for the on-disk format. This
-module only reads local NPZ and manifest files; it does not download anything.
-The integration notebook calls ``scoring_client.get_data`` when the files are
-absent, then uses these functions to validate the downloaded files.
+The official scoring client (vendored in ``trustfill._vendor``) is the source of
+truth for the on-disk format. This module only reads local NPZ and manifest
+files; it does not download anything. The notebook calls
+``trustfill.scoring.download_dataset`` when the files are absent, then uses
+these functions to validate the downloaded files.
 """
 
 from __future__ import annotations
@@ -28,11 +29,14 @@ from typing import Any
 
 import numpy as np
 
-from supplied_materials import scoring_client as ch
+from ._vendor import scoring_client as ch
 
 # Repository-relative paths keep the module independent of the current working
 # directory. The data/ directory is intentionally ignored by Git.
-REPO_ROOT = Path(__file__).resolve().parents[1]
+# This file is src/trustfill/data.py, so the repository root is two levels up.
+# That only holds for an editable install (pip install -e .), which is how the
+# team installs the package.
+REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data"
 
 # Official dataset names in display order. A local directory may contain only a
@@ -121,8 +125,8 @@ def load_dataset(
     Notes
     -----
     This function never downloads data. Run
-    ``scoring_client.get_data(dataset, data_dir=...)`` first when the files are
-    absent. The integration notebook performs that step automatically.
+    ``trustfill.scoring.download_dataset(dataset)`` first when the files are
+    absent. The notebook performs that step automatically.
     """
 
     data_directory = Path(data_dir) if data_dir is not None else DATA_DIR
@@ -131,7 +135,7 @@ def load_dataset(
     if not npz_path.is_file() or not manifest_path.is_file():
         raise FileNotFoundError(
             f"Masked dataset '{dataset}' is not available in {data_directory}. "
-            f"Run scoring_client.get_data('{dataset}', data_dir='{data_directory}') first "
+            f"Run trustfill.scoring.download_dataset('{dataset}') first "
             "or copy the downloaded NPZ and manifest into data/."
         )
 

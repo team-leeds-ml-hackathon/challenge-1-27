@@ -1,9 +1,10 @@
 """Template for a new inpainting (reconstruction) method.
 
-Copy this file to ``<method_id>.py`` in this directory, implement
-``reconstruct``, and register the resulting function in ``__init__.py``:
+Copy this file to ``<method_id>.py`` in this directory (``src/trustfill/reconstruct/``),
+implement ``reconstruct``, and register the resulting function in
+``src/trustfill/__init__.py``:
 
-    from .<method_id> import reconstruct as <method_id>_reconstruct
+    from .reconstruct.<method_id> import reconstruct as <method_id>_reconstruct
     RECONSTRUCTORS["<method_id>"] = <method_id>_reconstruct
 
 Do not import or register this template file itself.

@@ -20,9 +20,10 @@ from typing import Any
 
 import numpy as np
 
-from ._uq_common import _finalize_std, _observed_scale, _prepare_inputs
+from ._common import _finalize_std, _observed_scale, _prepare_inputs
 
-CALIBRATION_PATH = Path(__file__).with_name("calibration_params.json")
+# The fitted parameters live next to the calibration script that writes them.
+CALIBRATION_PATH = Path(__file__).resolve().parents[1] / "calibration" / "calibration_params.json"
 
 
 def load_calibration_params(path: str | Path | None = None) -> dict[str, Any]:
@@ -32,7 +33,7 @@ def load_calibration_params(path: str | Path | None = None) -> dict[str, Any]:
     if not calibration_path.is_file():
         raise FileNotFoundError(
             f"Calibration file not found: {calibration_path}. "
-            "Run python -m src.classical_methods.calibrate_baseline."
+            "Run python -m trustfill.calibration.calibrate_baseline."
         )
     with calibration_path.open(encoding="utf-8") as handle:
         params = json.load(handle)
