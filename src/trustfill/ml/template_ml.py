@@ -39,6 +39,7 @@ from ..interface import ImageInfo, Prediction
 
 def is_available() -> bool:
     """True if the trained model (and anything else predict needs) is on this machine."""
+
     raise NotImplementedError("Check that your model weights exist here.")
 
 
@@ -48,11 +49,13 @@ def predict(masked_image: np.ndarray, mask: np.ndarray, *, info: ImageInfo) -> P
     masked_image: 2-D image in its original units. Missing pixels are NaN.
     mask:         2-D boolean array, True where a pixel is missing.
     info:         facts about the image: info.mask_kind, info.dataset, ...
+
     mean: 2-D array, same shape, finite at every missing pixel.
     std:  2-D standard deviation (not variance), same shape and units,
           finite and greater than 0 at every missing pixel.
     If the model works on normalised images, undo it before returning.
     Don't change the inputs in place.
     """
+
     # When done, end with:  return Prediction(mean=mean, std=std)
     raise NotImplementedError("Load your model and predict here.")

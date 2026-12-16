@@ -131,11 +131,8 @@ def test_every_joint_and_trained_method_keeps_the_output_contract():
 def test_every_available_ml_method_keeps_the_output_contract():
     # ML methods need trained weights that are not in git, so only the ones
     # whose weights are on this machine can be run.
-    available = {
-        name: predict
-        for name, predict in ML_METHODS.items()
-        if importlib.import_module(predict.__module__).is_available()
-    }
+    available = {name: predict for name, predict in ML_METHODS.items()
+                 if importlib.import_module(predict.__module__).is_available()}
     if not available:
         pytest.skip("no ML method has its trained weights on this machine")
     for name, predict in available.items():

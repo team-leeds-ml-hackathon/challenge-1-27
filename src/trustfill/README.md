@@ -7,7 +7,7 @@ repeat the same rules as comments, so you can work from the file you copied.
 
 ```text
 src/trustfill/
-├── __init__.py          registries: RECONSTRUCTORS, UQ_METHODS, JOINT_METHODS, ML_METHODS, TRAINED_METHODS
+├── __init__.py          registries: RECONSTRUCTORS, UQ_METHODS, JOINT_METHODS, TRAINED_METHODS, ML_METHODS
 ├── interface.py         ImageInfo, Prediction, Sample: the types every method uses
 ├── pipeline.py          runs a method on a dataset and enforces the output rules
 ├── local_scoring.py     score a method locally on self-supervised samples (no server)
@@ -27,8 +27,9 @@ src/trustfill/
 │   ├── gp.py            Gaussian process (slow: about 10 s per image)
 │   ├── template_joint.py
 │   └── template_trained.py   for methods that learn from data first
-├── ml/                  pre-trained models (weights not in git)
-│   ├── ufrin.py         U-FRIN (requires results/ufrin/cpu_seed0)
+├── ml/                  models trained beforehand (weights not in git)
+│   ├── residual_learning_unet_crps.py   UNet from residual_learning/ (chosen on CRPS)
+│   ├── residual_learning_unet_avg.py    the same UNet, chosen on the 9-metric average
 │   └── template_ml.py
 ├── calibration/         offline calibration: one std scale per mask kind
 │   ├── samples.py       self-supervised samples (extra hidden pixels)
@@ -61,6 +62,12 @@ class MyMethod:
 def is_available() -> bool                                   # are its weights on this machine?
 def predict(masked_image, mask, *, info) -> Prediction(mean, std)
 ```
+
+ML methods work like joint methods, with three differences: their weights
+are never committed, so `is_available()` says whether they are on this
+machine (the tests skip the method when they aren't); they apply their own
+std scaling, so the team calibration leaves them alone; and their training
+lives in the owner's own folder (e.g. `residual_learning/`).
 
 Inputs:
 
@@ -98,10 +105,6 @@ Rules for all methods:
 - Heavy libraries (torch etc.) are imported inside the method, not at the top
   of the file, and must still run on a CPU.
 
-ML methods are pre-trained models whose weights are not in git. Each file
-exposes `is_available()`; tests skip it when the weights are absent. They apply
-their own std scaling, so team calibration does not touch them.
-
 `tests/test_methods.py` runs every registered method on small synthetic images
 and checks these rules. Run it with `pytest`.
 
@@ -125,7 +128,7 @@ predictions = run_method(predictor, data, infos, method_name="biharmonic+distanc
 # predictions = {image_id: {"mean": ..., "std": ...}}, ready for scoring
 ```
 
-A joint method is already a predictor. For a trained method:
+A joint or ML method is already a predictor. For a trained method:
 `model = MyMethod(); model.fit(samples); predictor = model.predict`.
 
 `run_method` puts the observed pixels back into `mean` and sets `std` to 0 at
@@ -160,12 +163,14 @@ predictor = calibrated(pair(reconstruct, UQ_METHODS["distance"]), scale_per_kind
    UQ_METHODS["my_method"] = my_method_std
    ```
 
-   Use `RECONSTRUCTORS`, `UQ_METHODS`, `JOINT_METHODS`, `ML_METHODS` or
-   `TRAINED_METHODS` (register the class itself for trained methods).
+   Use `RECONSTRUCTORS`, `UQ_METHODS`, `JOINT_METHODS`, `TRAINED_METHODS` or `ML_METHODS`
+   (register the class itself for trained methods).
 
 4. Run `pytest`, then select the method ID in the notebook
    (`RECONSTRUCTION_METHOD`, `SELECTED_UQ_METHODS`, `SELECTED_JOINT_METHODS` or
-   `SELECTED_ML_METHODS`, and `SUBMIT_METHODS` to send it for scoring).
+   `SELECTED_ML_METHODS`,
+   and `SUBMIT_METHODS` to send it for scoring). Trained methods can't be
+   selected in the notebook yet.
 
 Don't register the template files themselves. After adding a UQ or joint
 method, calibrate it (see below).
