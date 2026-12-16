@@ -4,6 +4,7 @@ Each method lives in its own file. This file only imports the methods and
 gives each one a name (its "method ID"). See src/trustfill/README.md.
 """
 
+from .joint.gp import predict as gp_predict
 from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
 from .uq.baseline import estimate_std as baseline_std
 from .uq.disagreement import estimate_std as disagreement_std
@@ -25,7 +26,9 @@ UQ_METHODS = {
 }
 
 # Joint methods: predict(masked_image, mask, *, info) -> Prediction(mean, std)
-JOINT_METHODS = {}
+JOINT_METHODS = {
+    "gp": gp_predict,
+}
 
 # Trained methods: classes with fit(samples) and predict(masked_image, mask, *, info).
 # Register the class itself, not an instance.

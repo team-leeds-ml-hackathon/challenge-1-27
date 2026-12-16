@@ -31,9 +31,12 @@ Check everything works with `pytest`.
 
 - Reconstruction: `biharmonic`.
 - Uncertainty (UQ): `baseline`, `distance`, `roughness`, `disagreement`.
+- Joint (mean and std from one model): `gp`, a Gaussian process. It is slow
+  (about 10 s per image). Select it in the main notebook, or explore it in
+  [`notebooks/02_gp_analysis.ipynb`](notebooks/02_gp_analysis.ipynb).
 
-Every UQ method's std is calibrated: multiplied by one fitted scale per mask
-kind. `baseline` (std of the observed pixels, calibrated) is the reference
+Every UQ and joint method's std is calibrated: multiplied by one fitted scale
+per mask kind. `baseline` (std of the observed pixels, calibrated) is the reference
 to beat. Each contributor may add one reconstruction and one UQ method;
 duplicates will be merged later.
 
@@ -43,12 +46,16 @@ How methods work, how to add one, and how calibration works:
 ## Notebook and data
 
 - Open [`notebooks/01_dev_pipeline.ipynb`](notebooks/01_dev_pipeline.ipynb).
+- Choose methods in Section 01: `SELECTED_UQ_METHODS` (each paired with
+  `RECONSTRUCTION_METHOD`) and `SELECTED_JOINT_METHODS` (e.g. `["gp"]`).
+  With the slow `gp`, set `LOCAL_SAMPLES_PER_KIND = 8` to keep the local
+  check to a few minutes.
 - The selected dataset is downloaded into `data/` the first time.
 - Calibration is on by default (`USE_CALIBRATION = True`). Section 05 scores
   the methods locally on self-supervised samples, without the server.
 - After editing code in `src/trustfill/`, restart the kernel and run all cells.
-- Official scoring is off by default (`SUBMIT = False`). Results go to
-  `results/<timestamp>/`.
+- Official scoring is off by default (`SUBMIT = False`); with it on, the
+  methods in `SUBMIT_METHODS` are sent. Results go to `results/<timestamp>/`.
 - `data/` and `results/` stay on your computer: they are ignored by Git.
 
 ## Repository layout
