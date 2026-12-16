@@ -31,6 +31,10 @@ Check everything works with `pytest`.
 
 - Reconstruction: `biharmonic`.
 - Uncertainty (UQ): `baseline`, `distance`, `roughness`, `disagreement`.
+- Joint (mean and std from one model): `gp`, a Gaussian process. It is slow
+  (about 10 s per image) and its std comes from the model itself, so it isn't
+  calibrated by default. Try it in
+  [`notebooks/02_gp_analysis.ipynb`](notebooks/02_gp_analysis.ipynb).
 
 Every UQ method's std is calibrated: multiplied by one fitted scale per mask
 kind. `baseline` (std of the observed pixels, calibrated) is the reference
