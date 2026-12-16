@@ -6,7 +6,7 @@ and returns one mean array and one std array, in the image's own units:
     from residual_learning_unet_crps import predict
     mean, std = predict(masked_image, mask, info=info)
 
-    # every image of a dataset, with the pipeline (unet/ on the Python path):
+    # every image of a dataset, with the pipeline (residual_learning/ on the Python path):
     predictions = run_method(predict, data, infos, method_name="unet")
 
 The trained model is set in CONFIG below (results/<run_name>/<checkpoint>);
