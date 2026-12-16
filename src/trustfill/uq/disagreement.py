@@ -5,7 +5,8 @@ from __future__ import annotations
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
-from ._uq_common import _finalize_std, _observed_scale, _prepare_inputs
+from ..interface import ImageInfo
+from ._common import _finalize_std, _observed_scale, _prepare_inputs
 
 
 def _nearest_fill(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -37,7 +38,7 @@ def estimate_std(
     mask: np.ndarray,
     mean: np.ndarray,
     *,
-    mask_kind: str,
+    info: ImageInfo,
 ) -> np.ndarray:
     """Estimate uncertainty from disagreement among several deterministic fills."""
 

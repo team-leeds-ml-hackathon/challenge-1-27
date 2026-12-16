@@ -1,4 +1,4 @@
-"""Gaussian-process (GP) inpainting (reconstruction) method.
+"""Gaussian-process (GP) joint method: mean and std from one GP solve.
 
 The height is treated as a random function whose covariance depends only on
 the distance ``r`` between two pixels, plus independent measurement noise:
@@ -18,24 +18,31 @@ Given observed heights ``y``, the prediction at a missing pixel ``x*`` is
     mean(x*) = k*^T (K + sigma_n^2 I)^-1 y
     var(x*)  = k(0) - k*^T (K + sigma_n^2 I)^-1 k*
 
-The mean is returned by ``reconstruct``. The same solve gives the predictive
-standard deviation, which ``uq_gp.py`` returns as the matching UQ method.
+The std is small next to observed pixels (close to the measurement noise
+sigma_n) and grows towards sqrt(sigma_f^2 + sigma_n^2) far from any
+observation, e.g. deep inside a cutoff band, where the mean falls back to the
+average observed height.
 
 Approximation: solving with every observed pixel at once (up to ~65 000) is far
 too slow, since the cost grows as n^3. The kernel is fitted once per image, then
 the image is predicted in 32 x 32 blocks, each conditioned only on the observed
 pixels in and around that block.
+
+Runtime: about 5-15 s per 256 x 256 image.
 """
 
 from __future__ import annotations
 
-import hashlib
 import time
-from typing import Any
+import warnings
 
 import numpy as np
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.gaussian_process import GaussianProcessRegressor
-from sklearn.gaussian_process.kernels import ConstantKernel, Matern, WhiteKernel
+from sklearn.gaussian_process.kernels import ConstantKernel, Kernel, Matern, WhiteKernel
+from threadpoolctl import threadpool_limits
+
+from ..interface import ImageInfo, Prediction
 
 # Settings for the kernel fit and the block-wise prediction
 GP_SETTINGS = {
@@ -46,29 +53,19 @@ GP_SETTINGS = {
     "margin": 12,            # observed context around each block (pixels)
     "min_train": 100,        # grow the margin until at least this many observed pixels
     "max_train": 1500,       # subsample above this many (cost ~ n^3)
-    "seed": 0,
 }
 
-# reconstruct and uq_gp.estimate_std come from the same GP solve. Results are
-# cached per image so the second call reuses the first (the pipeline notebook
-# reconstructs every image before estimating any uncertainty).
-_CACHE: dict[str, tuple[np.ndarray, np.ndarray, dict[str, Any]]] = {}
-_CACHE_SIZE = 128
 
+def predict(masked_image: np.ndarray, mask: np.ndarray, *, info: ImageInfo) -> Prediction:
+    """Return the GP mean and predictive std for one image.
 
-def _validate_inputs(masked_image: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Check the shared method contract and return float / bool copies."""
+    masked_image: 2-D image in its original units. Missing pixels are NaN.
+    mask:         2-D boolean array, True where a pixel is missing.
+    info:         facts about the image; info.seed drives the random choices.
+    """
 
-    masked_image = np.asarray(masked_image, dtype=np.float64)
-    mask = np.asarray(mask, dtype=bool)
-    if masked_image.ndim != 2 or mask.shape != masked_image.shape:
-        raise ValueError("image and mask must be two-dimensional arrays of the same shape")
-    observed = ~mask
-    if not observed.any():
-        raise ValueError("reconstruction requires at least one observed pixel")
-    if not np.isfinite(masked_image[observed]).all():
-        raise ValueError("observed image pixels contain non-finite values")
-    return masked_image, mask
+    mean, std, _ = gp_predict(masked_image, mask, seed=info.seed)
+    return Prediction(mean=mean, std=std)
 
 
 def _pixel_coords(rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
@@ -77,7 +74,7 @@ def _pixel_coords(rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
     return np.column_stack([rows, cols]).astype(np.float64)
 
 
-def _fit_kernel(y: np.ndarray, mask: np.ndarray, rng: np.random.Generator):
+def _fit_kernel(y: np.ndarray, mask: np.ndarray, rng: np.random.Generator) -> Kernel:
     """Fit sigma_f, l and sigma_n by maximum likelihood on observed pixels.
 
     The pixels come from a few random windows, so close pairs (which set the
@@ -110,27 +107,35 @@ def _fit_kernel(y: np.ndarray, mask: np.ndarray, rng: np.random.Generator):
               * Matern(length_scale=5.0, length_scale_bounds=(0.5, 100.0), nu=1.5)
               + WhiteKernel(noise_level=1e-2, noise_level_bounds=(1e-6, 1.0)))
     gp = GaussianProcessRegressor(kernel=kernel, normalize_y=False, random_state=0)
-    gp.fit(_pixel_coords(rows, cols), y[rows, cols])
+    # On very smooth images the noise level ends at its lower bound and sklearn
+    # warns about it for every image; the fit is still usable, so keep quiet.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        gp.fit(_pixel_coords(rows, cols), y[rows, cols])
     return gp.kernel_
 
 
-def _gp_predict(masked_image: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
+def gp_predict(masked_image: np.ndarray, mask: np.ndarray, seed: int) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
     """GP mean and standard deviation for every pixel, plus the fitted kernel settings.
 
-    Returns ``(mean, std, info)``. Observed pixels are preserved in ``mean`` and
-    ``std`` is zero there. ``info`` holds the fitted length scale, signal and
-    noise standard deviations (height units) and the run time.
+    Returns ``(mean, std, fitted)``. Observed pixels are kept in ``mean`` and
+    ``std`` is zero there. ``fitted`` holds the fitted length scale, signal and
+    noise standard deviations (height units) and the run time, for analysis.
     """
 
-    masked_image, mask = _validate_inputs(masked_image, mask)
+    # The GP does many small matrix solves. Letting numpy's maths library use
+    # many threads for each one is about 3x slower than using one thread.
+    with threadpool_limits(limits=1):
+        return _gp_solve(masked_image, mask, seed)
 
-    # Reuse the cached result if this image was already solved
-    key = hashlib.sha1(np.nan_to_num(masked_image).tobytes() + mask.tobytes()).hexdigest()
-    if key in _CACHE:
-        return _CACHE[key]
 
+def _gp_solve(masked_image: np.ndarray, mask: np.ndarray, seed: int) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
+    """The work behind gp_predict (see there)."""
+
+    masked_image = np.asarray(masked_image, dtype=np.float64)
+    mask = np.asarray(mask, dtype=bool)
     started = time.perf_counter()
-    rng = np.random.default_rng(GP_SETTINGS["seed"])
+    rng = np.random.default_rng(seed)
     height, width = mask.shape
 
     # Normalise: y = (x - mu) / s, so the kernel works in units of the image's
@@ -191,37 +196,10 @@ def _gp_predict(masked_image: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray,
 
     # Fitted settings in height units: kernel = C * Matern(l) + White(noise)
     params = kernel.get_params()
-    info = {
+    fitted = {
         "length_scale": float(params["k1__k2__length_scale"]),
         "signal_std": float(np.sqrt(params["k1__k1__constant_value"]) * s),
         "noise_std": float(np.sqrt(params["k2__noise_level"]) * s),
         "seconds": time.perf_counter() - started,
     }
-
-    # Keep the cache bounded: drop the oldest entry when full
-    if len(_CACHE) >= _CACHE_SIZE:
-        _CACHE.pop(next(iter(_CACHE)))
-    _CACHE[key] = (mean, std, info)
-    return mean, std, info
-
-
-def reconstruct(masked_image: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """Fill missing pixels with the Gaussian-process posterior mean.
-
-    Parameters
-    ----------
-    masked_image:
-        Two-dimensional image in the original height units. Pixels selected by
-        ``mask`` are missing and represented by NaN.
-    mask:
-        Boolean array where ``True`` marks a missing pixel.
-
-    Returns
-    -------
-    mean:
-        A full mean image with the same shape and units as ``masked_image``.
-        Observed pixels are preserved exactly and missing pixels are filled.
-    """
-
-    mean, _, _ = _gp_predict(masked_image, mask)
-    return mean.copy()
+    return mean, std, fitted
