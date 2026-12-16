@@ -20,7 +20,6 @@ from typing import Any
 
 import numpy as np
 import torch
-from torch.nn import functional as F
 
 from trustfill.data import DATA_DIR
 from trustfill.interface import MASK_KINDS, Sample
@@ -28,6 +27,7 @@ from trustfill.scoring import git_commit
 
 from .data import (
     DEFAULT_EXTERNAL_DIR,
+    MASK_INDEX,
     TARGET_DATASETS,
     VAL_ANCHOR_PARENTS,
     ExternalRecord,
@@ -44,8 +44,6 @@ from .data import (
 )
 from .losses import masked_beta_nll
 from .model import UFRIN, UFRINConfig
-
-MASK_INDEX = {kind: index for index, kind in enumerate(MASK_KINDS)}
 
 
 @dataclass(frozen=True)
@@ -483,7 +481,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         print("Target self-supervised evaluation skipped.")
         return
 
-    from .evaluate import evaluate_target_self_supervised
+    from .evaluate import evaluate_external_validation, evaluate_target_self_supervised
+
+    external_metrics = evaluate_external_validation(
+        args.out_dir,
+        val_samples,
+        device=args.device,
+        out_dir=args.out_dir,
+    )
+    print(f"external validation metrics: {external_metrics['metrics_csv']}")
 
     target_samples = load_target_self_supervised_samples(
         args.data_dir, TARGET_DATASETS, seed=args.target_seed

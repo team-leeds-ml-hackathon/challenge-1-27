@@ -29,6 +29,7 @@ from trustfill.interface import MASK_KINDS, ImageInfo, Sample, image_seed
 
 TARGET_DATASETS = ("afm_height", "topography")
 DEFAULT_EXTERNAL_DIR = DATA_DIR / "Waals epitaxy of 2D materials&afmlevel dataset"
+MASK_INDEX = {kind: index for index, kind in enumerate(MASK_KINDS)}
 
 # These parent ids select the approved validation groups. The two Rajan ids
 # are merged into one group by their near-identical images. The afMLevel id
