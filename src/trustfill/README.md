@@ -10,6 +10,7 @@ src/trustfill/
 ├── __init__.py          registries: RECONSTRUCTORS, UQ_METHODS, JOINT_METHODS, TRAINED_METHODS
 ├── interface.py         ImageInfo, Prediction, Sample: the types every method uses
 ├── pipeline.py          runs a method on a dataset and enforces the output rules
+├── local_scoring.py     score a method locally on self-supervised samples (no server)
 ├── data.py              load and check the masked datasets in data/
 ├── scoring.py           download data, official scoring, saving results
 ├── reconstruct/         reconstruction (inpainting) methods
@@ -200,3 +201,30 @@ python -m trustfill.calibration.calibrate --uq distance --joint  # just one
 
 Trained methods aren't calibrated by this script yet, because they need to be
 fitted first. The notebook never runs the calibration; it only reads the JSON.
+
+## Local self-supervised score
+
+`local_scoring.py` scores a method on the same kind of self-supervised samples,
+with the official metrics (`nrmse`, `crps`, `coverage_90`, `calib_error`,
+`unc_err_corr`) per mask kind. No server and no hidden ground truth are used,
+so it can be run as often as you like.
+
+```python
+from trustfill.calibration.calibrate import make_samples, predict_samples
+from trustfill.local_scoring import score_rows, summarise, two_fold_calibrated_rows
+
+samples = make_samples(["topography"], seed=0)
+predictions = predict_samples(predictor, samples, method_name="biharmonic+distance")
+print(summarise(score_rows(samples, predictions)))                 # raw std
+print(summarise(two_fold_calibrated_rows(samples, predictions)))   # calibrated std
+```
+
+For calibrated scores, the images are split into two halves by ID: the
+scales are fitted on one half and the other half is scored, then the halves
+swap. Scoring on the images the scales were fitted on would flatter the
+method, because the artificial holes largely repeat (there are only a few
+official masks per kind, and all cutoff masks are the same).
+
+The local numbers are close to, but not the same as, the server's: the holes
+are artificial, the data range comes from visible pixels only, and the images
+are the ones calibration used.
