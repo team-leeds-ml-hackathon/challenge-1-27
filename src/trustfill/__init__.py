@@ -5,6 +5,8 @@ gives each one a name (its "method ID"). See src/trustfill/README.md.
 """
 
 from .joint.gp import predict as gp_predict
+from .ml.residual_learning_unet_avg import predict as residual_learning_unet_avg_predict
+from .ml.residual_learning_unet_crps import predict as residual_learning_unet_crps_predict
 from .ml.ufrin import predict as ufrin_predict
 from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
 from .uq.baseline import estimate_std as baseline_std
@@ -31,15 +33,17 @@ JOINT_METHODS = {
     "gp": gp_predict,
 }
 
-# ML methods: models trained beforehand, outside the pipeline.
-# predict(masked_image, mask, *, info) -> Prediction(mean, std), like joint methods.
-# Their weights are not in git; each file's is_available() says whether they
-# are on this machine. They apply their own std scaling, so the team
-# calibration leaves them alone.
-ML_METHODS = {
-    "ufrin": ufrin_predict,
-}
-
 # Trained methods: classes with fit(samples) and predict(masked_image, mask, *, info).
 # Register the class itself, not an instance.
 TRAINED_METHODS = {}
+
+# ML methods: models trained beforehand, outside the pipeline.
+# predict(masked_image, mask, *, info) -> Prediction(mean, std), like joint methods.
+# Their weights are not in git: each file's is_available() says whether they
+# are on this machine. They apply their own std scaling, so the team
+# calibration leaves them alone.
+ML_METHODS = {
+    "residual_learning_unet_crps": residual_learning_unet_crps_predict,
+    "residual_learning_unet_avg": residual_learning_unet_avg_predict,
+    "ufrin": ufrin_predict,
+}

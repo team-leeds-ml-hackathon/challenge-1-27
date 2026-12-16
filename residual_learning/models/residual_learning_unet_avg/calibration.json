@@ -1,0 +1,30 @@
+{
+  "std_scale": 1.2599210498948732,
+  "epoch": 75,
+  "from_run": "unet_main",
+  "from_checkpoint": "checkpoints/epoch_075.pt",
+  "selected_on": "metrics.average_score (9 metrics, equal weight, vs biharmonic + constant std)",
+  "average_score": 0.7504939547425421,
+  "model_metrics": {
+    "nrmse": 0.044873389187391026,
+    "nmae": 0.03244357859751246,
+    "psnr": 31.596800294644684,
+    "ssim": 0.8274491190944698,
+    "pearson": 0.8368208924981267,
+    "crps": 0.024179089661640465,
+    "calib_error": 0.09904295480358354,
+    "coverage_90": 0.8933262454607714,
+    "unc_err_corr": 0.2615748449436732
+  },
+  "reference_metrics": {
+    "nrmse": 0.054248358231316324,
+    "nmae": 0.03976762923167605,
+    "psnr": 31.23592651937814,
+    "ssim": 0.823273179653552,
+    "pearson": 0.8215323886959447,
+    "crps": 0.036631382469131994,
+    "calib_error": 0.2079263726556404,
+    "coverage_90": 0.8741332311698443,
+    "unc_err_corr": 0.0
+  }
+}

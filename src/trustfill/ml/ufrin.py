@@ -30,27 +30,34 @@ FOLDER = REPO_ROOT / "experiments" / "ufrin"
 RUN_DIR = Path(
     os.environ.get("UFRIN_RUN_DIR", REPO_ROOT / "results" / "ufrin" / "cpu_seed0")
 )
+_REQUIRED_FILES = ("best.pt", "run_config.json", "target_calibration.json")
 _PREDICTOR = None
+
+
+def _unavailable_reason() -> str:
+    """Why U-FRIN cannot run here, or an empty string when it can."""
+    missing = [name for name in _REQUIRED_FILES if not (RUN_DIR / name).is_file()]
+    if missing:
+        return "missing " + ", ".join(missing)
+    if importlib.util.find_spec("torch") is None:
+        return "torch is not installed"
+    return ""
 
 
 def is_available() -> bool:
     """True if the U-FRIN weights, config, calibration and torch are present."""
-    required = (
-        RUN_DIR / "best.pt",
-        RUN_DIR / "run_config.json",
-        RUN_DIR / "target_calibration.json",
-    )
-    return all(path.is_file() for path in required) and importlib.util.find_spec("torch") is not None
+    return not _unavailable_reason()
 
 
 def _load_predictor():
     """Load U-FRIN once, using its saved per-mask-kind calibration."""
     global _PREDICTOR
     if _PREDICTOR is None:
-        if not is_available():
+        reason = _unavailable_reason()
+        if reason:
             raise FileNotFoundError(
-                "U-FRIN weights, config or calibration not found. Expected them in "
-                f"{RUN_DIR}; run training or set UFRIN_RUN_DIR."
+                f"U-FRIN cannot run: {reason}. Expected run directory {RUN_DIR}; "
+                "run training or set UFRIN_RUN_DIR to a valid run."
             )
         if str(REPO_ROOT) not in sys.path:
             sys.path.insert(0, str(REPO_ROOT))
