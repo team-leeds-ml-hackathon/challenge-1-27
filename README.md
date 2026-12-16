@@ -32,17 +32,21 @@ Check everything works with `pytest`.
 - Reconstruction: `biharmonic`.
 - Uncertainty (UQ): `baseline`, `distance`, `roughness`, `disagreement`.
 
-`baseline` is calibrated (one fitted scale per reconstruction method). The
-other three are reference methods with hand-set constants. Each contributor
-may add one reconstruction and one UQ method; duplicates will be merged later.
+Every UQ method's std is calibrated: multiplied by one fitted scale per mask
+kind. `baseline` (std of the observed pixels, calibrated) is the reference
+to beat. Each contributor may add one reconstruction and one UQ method;
+duplicates will be merged later.
 
-How methods work, how to add one, and how the baseline is calibrated:
+How methods work, how to add one, and how calibration works:
 [`src/trustfill/README.md`](src/trustfill/README.md).
 
 ## Notebook and data
 
 - Open [`notebooks/01_dev_pipeline.ipynb`](notebooks/01_dev_pipeline.ipynb).
 - The selected dataset is downloaded into `data/` the first time.
+- Calibration is on by default (`USE_CALIBRATION = True`). Section 05 scores
+  the methods locally on self-supervised samples, without the server.
+- After editing code in `src/trustfill/`, restart the kernel and run all cells.
 - Official scoring is off by default (`SUBMIT = False`). Results go to
   `results/<timestamp>/`.
 - `data/` and `results/` stay on your computer: they are ignored by Git.
