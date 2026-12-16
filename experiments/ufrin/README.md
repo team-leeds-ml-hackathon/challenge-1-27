@@ -6,8 +6,6 @@ uncertainty-aware Fourier residual inpainting network. It targets the
 U-Net by adding a global FFT path, mask-kind conditioning, and an explicit
 Gaussian predictive distribution.
 
-The full design is in
-[`docs/superpowers/specs/2026-12-16-ufrin-design.md`](../../docs/superpowers/specs/2026-12-16-ufrin-design.md).
 The training data are external AFM height maps (afMLevel and Rajan2025-TiSe2).
 The `afm_height` and `topography` challenge images are used for self-supervised
 evaluation, not phase-1 training.
