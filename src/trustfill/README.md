@@ -120,6 +120,20 @@ result has the wrong shape, is NaN or infinite at a missing pixel, or has a
 std that isn't greater than 0 at a missing pixel (checked as float32, the way
 the scoring client sends it).
 
+### Building methods out of other methods
+
+```python
+from trustfill.pipeline import by_mask_kind, calibrated
+
+# A different reconstruction for cutoff images, biharmonic for the rest.
+# Works the same way for UQ methods and predictors.
+reconstruct = by_mask_kind({"cutoff": my_cutoff_reconstruct}, default=RECONSTRUCTORS["biharmonic"])
+
+# Multiply a predictor's std by one scale per mask kind. All six kinds need a
+# scale; a missing one is an error, never a silent 1.
+predictor = calibrated(pair(reconstruct, UQ_METHODS["distance"]), scale_per_kind)
+```
+
 ## Adding a method
 
 1. Copy the template for your kind of method to a new file in the same folder,

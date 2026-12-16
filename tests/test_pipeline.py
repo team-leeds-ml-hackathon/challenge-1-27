@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from trustfill.interface import ImageInfo, Prediction
-from trustfill.pipeline import check_prediction, pair, run_method
+from trustfill.interface import MASK_KINDS, ImageInfo, Prediction
+from trustfill.pipeline import by_mask_kind, calibrated, check_prediction, pair, run_method
 
 MASK = np.zeros((8, 8), dtype=bool)
 MASK[2:5, 3:6] = True  # a small hole
@@ -54,3 +54,34 @@ def test_pair_gives_the_uq_method_the_known_observed_pixels():
     predictor = pair(reconstruct_with_nan_outside_the_hole, estimate_std)
     run_method(predictor, {"img": {"masked": MASKED, "mask": MASK}}, {"img": INFO}, method_name="test")
     assert np.array_equal(seen["mean"][~MASK], IMAGE[~MASK])
+
+
+def test_by_mask_kind_picks_the_method_for_the_mask_kind():
+    def fill_with_one(masked_image, mask, *, info):
+        return np.ones(mask.shape)
+
+    def fill_with_two(masked_image, mask, *, info):
+        return np.full(mask.shape, 2.0)
+
+    reconstruct = by_mask_kind({"cutoff": fill_with_two}, default=fill_with_one)
+    cutoff_info = ImageInfo(dataset="test", image_id="a", mask_kind="cutoff", missing_fraction=0.3, seed=0)
+    assert (reconstruct(MASKED, MASK, info=cutoff_info) == 2).all()
+    assert (reconstruct(MASKED, MASK, info=INFO) == 1).all()  # INFO is "blobs": the default
+
+    with pytest.raises(ValueError, match="unknown mask kind"):
+        by_mask_kind({"cut_off": fill_with_two}, default=fill_with_one)
+
+
+def test_calibrated_scales_std_by_mask_kind_and_keeps_mean():
+    def predictor(masked_image, mask, *, info):
+        return Prediction(mean=np.full(mask.shape, 5.0), std=np.ones(mask.shape))
+
+    scales = {kind: 1.0 for kind in MASK_KINDS}
+    scales["blobs"] = 3.0
+    mean, std = calibrated(predictor, scales)(MASKED, MASK, info=INFO)
+    assert (mean == 5).all()
+    assert (std == 3).all()
+
+    del scales["lakes"]
+    with pytest.raises(ValueError, match="no calibration scale"):
+        calibrated(predictor, scales)
