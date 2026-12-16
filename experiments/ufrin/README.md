@@ -228,3 +228,24 @@ also recorded. The original epoch-50 checkpoint is evaluated as epoch 0 and
 remains untouched. After selection, target self-supervised metrics and fresh
 per-kind calibration scales are written to the fine-tune directory. The
 target official test is not used to choose a checkpoint.
+
+The fine-tune was rejected: no candidate beat the original checkpoint. The
+record is in `notes/2026-12-16-ufrin-hardmask-ft-negative.md`.
+
+## Directional cutoff benchmark
+
+This is an analysis-only benchmark on the 17 complete external validation
+images. It compares the current normalized-convolution base, boundary-row
+continuation, per-column robust trends, a robust 2-D plane, and U-FRIN at
+cutoff depths 16, 32, 64 and 96. It also computes visible-region directional
+PSD diagnostics and autocorrelation lengths.
+
+```powershell
+$py = "$env:USERPROFILE\AppData\Local\anaconda3\envs\trust_the_fill\python.exe"
+& $py -m experiments.ufrin.directional_benchmark `
+    --out-dir "results\ufrin\directional_benchmark"
+```
+
+Results, plots and the conclusion are in
+`results/ufrin/directional_benchmark/experiment_report.md`. No training and no
+official hidden test are used.
