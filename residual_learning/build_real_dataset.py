@@ -27,8 +27,8 @@ import numpy as np
 from spm_loader import load_ibw, load_spm
 
 
-# Paths are built from this file's location (unet/), so they work from any working folder.
-# Folders and file names in CONFIG and the manifest are relative to unet/.
+# Paths are built from this file's location (residual_learning/), so they work from any working folder.
+# Folders and file names in CONFIG and the manifest are relative to residual_learning/.
 UNET_DIR = os.path.dirname(os.path.abspath(__file__))
 
 CONFIG = {
