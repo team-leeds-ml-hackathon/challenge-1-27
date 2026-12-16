@@ -7,7 +7,8 @@ only checks that methods return sensible arrays, not that they are accurate.
 import numpy as np
 
 from trustfill import RECONSTRUCTORS, UQ_METHODS
-from trustfill.interface import ImageInfo
+from trustfill.interface import make_infos
+from trustfill.pipeline import pair, run_method
 
 SIZE = 64
 
@@ -48,32 +49,46 @@ def make_masks():
     return masks
 
 
-def test_every_method_keeps_the_output_contract():
+def make_dataset():
+    """A small synthetic dataset in the same format as trustfill.data.load_dataset.
+
+    One image per mask kind. Returns (image, data, manifest).
+    """
     image = make_image()
+    data = {}
+    manifest = {}
+    for mask_kind, mask in make_masks().items():
+        image_id = f"synthetic_{mask_kind}"
+        data[image_id] = {"masked": np.where(mask, np.nan, image), "mask": mask}
+        manifest[image_id] = {"mask_kind": mask_kind, "missing_fraction": float(mask.mean())}
+    return image, data, manifest
+
+
+def check_contract(predictions, image, data, label):
+    """Check the output rules on the predictions returned by run_method."""
+    for image_id, sample in data.items():
+        mask = sample["mask"]
+        mean = predictions[image_id]["mean"]
+        std = predictions[image_id]["std"]
+        where = f"{label} on {image_id}"
+        assert mean.shape == image.shape, f"{where}: wrong mean shape"
+        assert std.shape == image.shape, f"{where}: wrong std shape"
+        assert np.isfinite(mean).all(), f"{where}: mean has NaN or inf"
+        assert np.isfinite(std).all(), f"{where}: std has NaN or inf"
+        assert np.array_equal(mean[~mask], image[~mask]), f"{where}: observed pixels changed"
+        assert (std[mask] > 0).all(), f"{where}: std must be > 0 at missing pixels"
+        assert (std[~mask] == 0).all(), f"{where}: std must be 0 at observed pixels"
+
+
+def test_every_reconstruction_and_uq_pair_keeps_the_output_contract():
+    image, data, manifest = make_dataset()
+    infos = make_infos("synthetic", manifest)
     assert RECONSTRUCTORS, "no reconstruction methods are registered"
     assert UQ_METHODS, "no UQ methods are registered"
 
-    for mask_kind, mask in make_masks().items():
-        masked_image = np.where(mask, np.nan, image)
-        info = ImageInfo(
-            dataset="synthetic",
-            image_id=f"test_{mask_kind}",
-            mask_kind=mask_kind,
-            missing_fraction=float(mask.mean()),
-            seed=0,
-        )
-
-        for reconstructor_name, reconstruct in RECONSTRUCTORS.items():
-            label = f"{reconstructor_name} on {mask_kind}"
-            mean = reconstruct(masked_image, mask, info=info)
-            assert mean.shape == image.shape, f"{label}: wrong mean shape"
-            assert np.isfinite(mean).all(), f"{label}: mean has NaN or inf"
-            assert np.array_equal(mean[~mask], image[~mask]), f"{label}: observed pixels changed"
-
-            for uq_name, estimate_std in UQ_METHODS.items():
-                label = f"{reconstructor_name} + {uq_name} on {mask_kind}"
-                std = estimate_std(masked_image, mask, mean, info=info)
-                assert std.shape == image.shape, f"{label}: wrong std shape"
-                assert np.isfinite(std).all(), f"{label}: std has NaN or inf"
-                assert (std[mask] > 0).all(), f"{label}: std must be > 0 at missing pixels"
-                assert (std[~mask] == 0).all(), f"{label}: std must be 0 at observed pixels"
+    for reconstructor_name, reconstruct in RECONSTRUCTORS.items():
+        for uq_name, estimate_std in UQ_METHODS.items():
+            label = f"{reconstructor_name}+{uq_name}"
+            predictor = pair(reconstruct, estimate_std)
+            predictions = run_method(predictor, data, infos, method_name=label)
+            check_contract(predictions, image, data, label)

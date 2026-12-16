@@ -9,6 +9,7 @@ repeat the same rules as comments, so you can work from the file you copied.
 src/trustfill/
 ├── __init__.py          registries: RECONSTRUCTORS, UQ_METHODS, JOINT_METHODS, TRAINED_METHODS
 ├── interface.py         ImageInfo, Prediction, Sample: the types every method uses
+├── pipeline.py          runs a method on a dataset and enforces the output rules
 ├── data.py              load and check the masked datasets in data/
 ├── scoring.py           download data, official scoring, saving results
 ├── reconstruct/         reconstruction (inpainting) methods
@@ -89,6 +90,35 @@ Rules for all methods:
 
 `tests/test_methods.py` runs every registered method on small synthetic images
 and checks these rules. Run it with `pytest`.
+
+## Running a method on a dataset
+
+`pipeline.py` turns any method into a *predictor*,
+`predictor(masked_image, mask, *, info) -> Prediction`, and runs it on every
+image:
+
+```python
+from trustfill import RECONSTRUCTORS, UQ_METHODS
+from trustfill.data import load_dataset
+from trustfill.interface import make_infos
+from trustfill.pipeline import pair, run_method
+
+data, manifest = load_dataset("topography")
+infos = make_infos("topography", manifest)
+
+predictor = pair(RECONSTRUCTORS["biharmonic"], UQ_METHODS["distance"])
+predictions = run_method(predictor, data, infos, method_name="biharmonic+distance")
+# predictions = {image_id: {"mean": ..., "std": ...}}, ready for scoring
+```
+
+A joint method is already a predictor. For a trained method:
+`model = MyMethod(); model.fit(samples); predictor = model.predict`.
+
+`run_method` puts the observed pixels back into `mean` and sets `std` to 0 at
+observed pixels. It stops with an error naming the method and image if a
+result has the wrong shape, is NaN or infinite at a missing pixel, or has a
+std that isn't greater than 0 at a missing pixel (checked as float32, the way
+the scoring client sends it).
 
 ## Adding a method
 
