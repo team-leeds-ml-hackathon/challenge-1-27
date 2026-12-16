@@ -1,0 +1,31 @@
+# Aire GPU training environment for U-FRIN.
+#
+# On an Aire login node:
+#   module load miniforge
+#   conda env create -f environment-aire.yaml
+#   conda activate trustfill-ufrin
+#   pip install -e ".[ml]"
+#
+# Aire guidance: keep conda environments in your home directory and write
+# research outputs under /mnt/scratch/users/<user>. See
+# https://arcdocs.leeds.ac.uk/aire/usage/software_env_management.html
+name: trustfill-ufrin
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.13
+  - numpy=2.5.5
+  - scipy=1.18.1
+  - matplotlib=3.11.2
+  - scikit-image=0.26.0
+  - pandas=3.1.2
+  - tifffile
+  - pytest=9.2.0
+  - pip
+  - pip:
+      # Linux PyPI wheels include the CUDA runtime. Check
+      # torch.cuda.is_available() after creating the environment.
+      - torch==2.15.0
+      - gradio_client==2.7.2
