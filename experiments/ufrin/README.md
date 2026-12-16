@@ -187,6 +187,14 @@ available target samples for deployment; the two-fold CSV shows how the
 uncertainty calibration behaves when fitted and scored on separate image
 halves.
 
+## Using U-FRIN as an ML method
+
+U-FRIN is registered as the ML method `ufrin` in `trustfill.ML_METHODS`. In
+`notebooks/01_dev_pipeline.ipynb`, set `SELECTED_ML_METHODS = ["ufrin"]`. The
+wrapper uses `results/ufrin/cpu_seed0` by default (set `UFRIN_RUN_DIR` to use
+another run) and applies the saved per-mask-kind `target_calibration.json`.
+The notebook's team calibration is skipped for ML methods.
+
 ## Data grouping
 
 The external pool includes augmentations and adjacent movie frames. The split
