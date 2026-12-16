@@ -20,8 +20,7 @@ Steps, in order:
 The UNet then gets the pre-filled image and predicts a correction to it.
 
 Challenge images are used for training only: their real gaps (NaN) plus one
-new training mask. Validation is on the real 'val' scans. (Setting
-CONFIG["hide_reserved"] to True would also hide split.py's reserved pixels.)
+new training mask. Validation is on the real 'val' scans.
 """
 
 import numpy as np
@@ -35,9 +34,6 @@ from utils import biharmonic_fill
 CONFIG = {
     "crop_size": 256,                           # same as the challenge images
     "flips": ["original", "mirror_lr", "mirror_ud", "rotate_180"],
-    "exclude_sources": ["luna_afmlevel", "luna_rajan2025_tise2"],   # left out for now
-    "hide_reserved": False,                     # False: challenge images are training only, validation
-                                                # is on the real val scans; True hides split.py's reserved pixels
 }
 
 
@@ -61,26 +57,23 @@ def flip(image, name):
 def load_frames(split_name="train"):
     """
     Every image of one split ('train' or 'val'); training images in all 4 flips.
-    Real scans: whole scans from split.py, without the excluded sources.
-    Challenge images: all of them (only for 'train'), with their gaps and,
-    if CONFIG["hide_reserved"], their reserved pixels set to NaN.
+    Real scans: whole scans from split.py.
+    Challenge images: all of them (only for 'train'), with their gaps (NaN).
     Returns a list of dicts: {"image" (NaN = unknown), "id", "source", "flip"}.
     """
     real, real_manifest, challenge = load_data()
-    split, reserved = load_split()
+    split = load_split()
 
     # Start from one unflipped copy of each image, then add the flips
     images = []
     for scan_id, details in split["real_scans"].items():
         source = real_manifest[scan_id]["source"]
-        if details["split"] == split_name and source not in CONFIG["exclude_sources"]:
+        if details["split"] == split_name:
             images.append({"image": real[scan_id], "id": scan_id, "source": source})
 
     if split_name == "train":
         for i, image_id in enumerate(challenge["ids"]):
             image = challenge["masked"][i].astype(np.float32)     # NaN in the gaps
-            if CONFIG["hide_reserved"]:
-                image = np.where(reserved[image_id], np.nan, image)
             images.append({"image": image, "id": image_id, "source": "challenge"})
 
     # Flips only for training: validation stays fixed so its score is comparable
