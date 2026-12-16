@@ -9,8 +9,9 @@ and returns one mean array and one std array, in the image's own units:
     # every image of a dataset, with the pipeline (residual_learning/ on the Python path):
     predictions = run_method(predict, data, infos, method_name="unet")
 
-The trained model is set in CONFIG below (results/<run_name>/<checkpoint>);
-change it there, or with residual_learning_unet_crps.CONFIG["run_name"] = "...".
+The trained model is in models/residual_learning_unet_crps/ (model.pt, git-ignored, and
+calibration.json with the std scale k), copied there from results/unet_main/;
+to use another one, change CONFIG["model_dir"].
 
 The steps are exactly those of training (training_samples.make_sample),
 without the extra mask:
@@ -40,8 +41,7 @@ UNET_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 CONFIG = {
-    "run_name": "unet_main",          # results/<run_name>/ of the trained model
-    "checkpoint": "best_model.pt",    # best_model.pt (development) or last_model.pt (final run)
+    "model_dir": "models/residual_learning_unet_crps",   # model.pt + calibration.json, inside residual_learning/
 }
 
 
@@ -54,23 +54,23 @@ class Prediction(NamedTuple):
 # =============================================================================
 # Loading the trained model (once, then kept for every later image)
 # =============================================================================
-LOADED = {}     # (run_name, checkpoint) -> (model, std scale, device)
+LOADED = {}     # model_dir -> (model, std scale, device)
 
 
 def load_model():
     """The trained (EMA) UNet, its std scale k and the device, loaded on first use."""
     cfg = CONFIG
-    key = (cfg["run_name"], cfg["checkpoint"])
+    key = cfg["model_dir"]
     if key not in LOADED:
         device = pick_device()
-        run_dir = os.path.join(UNET_DIR, "results", cfg["run_name"])
+        model_dir = os.path.join(UNET_DIR, cfg["model_dir"])
         # weights_only=False: the file also holds the CONFIG dict; it is our own file
-        checkpoint = torch.load(os.path.join(run_dir, cfg["checkpoint"]), map_location=device, weights_only=False)
+        checkpoint = torch.load(os.path.join(model_dir, "model.pt"), map_location=device, weights_only=False)
         model = UNet(base_channels=checkpoint["config"]["base_channels"])
         model.load_state_dict(checkpoint["state_dict"])
         model.to(device).eval()
 
-        with open(os.path.join(run_dir, "calibration.json")) as f:
+        with open(os.path.join(model_dir, "calibration.json")) as f:
             std_scale = json.load(f)["std_scale"]
         LOADED[key] = (model, std_scale, device)
     return LOADED[key]
