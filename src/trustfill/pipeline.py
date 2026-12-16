@@ -12,15 +12,21 @@ Joint methods already have it. For the other kinds:
 
 ``run_method`` then runs a predictor on every image and checks the result, so
 individual methods don't have to.
+
+Two helpers build new methods out of existing ones:
+
+- ``by_mask_kind``: use a different method for some mask kinds;
+- ``calibrated``:   multiply a predictor's std by one scale per mask kind.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
-from .interface import ImageInfo, Prediction
+from .interface import MASK_KINDS, ImageInfo, Prediction
 
 
 def pair(
@@ -123,3 +129,53 @@ def run_method(
         )
         predictions[image_id] = {"mean": prediction.mean, "std": prediction.std}
     return predictions
+
+
+def by_mask_kind(
+    methods_per_kind: dict[str, Callable[..., Any]],
+    default: Callable[..., Any],
+) -> Callable[..., Any]:
+    """Use a different method for some mask kinds, and ``default`` for the rest.
+
+    Works for any kind of method (reconstruct, estimate_std or a predictor), as
+    long as all the methods are of the same kind. Example:
+
+        reconstruct = by_mask_kind({"cutoff": cutoff_reconstruct}, default=biharmonic_reconstruct)
+    """
+
+    for mask_kind in methods_per_kind:
+        if mask_kind not in MASK_KINDS:
+            raise ValueError(f"unknown mask kind {mask_kind!r}; expected one of {MASK_KINDS}")
+
+    # The chosen method gets exactly the arguments this function was called with.
+    def chosen_method(*args: Any, info: ImageInfo) -> Any:
+        method = methods_per_kind.get(info.mask_kind, default)
+        return method(*args, info=info)
+
+    return chosen_method
+
+
+def calibrated(
+    predictor: Callable[..., Prediction],
+    scale_per_kind: dict[str, float],
+) -> Callable[..., Prediction]:
+    """Return a predictor whose std is multiplied by one scale per mask kind.
+
+    The mean is unchanged. ``scale_per_kind`` must have a finite, positive
+    scale for every mask kind, so a missing calibration is caught here rather
+    than silently using a scale of 1.
+    """
+
+    missing = [kind for kind in MASK_KINDS if kind not in scale_per_kind]
+    if missing:
+        raise ValueError(f"no calibration scale for mask kind(s) {missing}")
+    for mask_kind, scale in scale_per_kind.items():
+        if not np.isfinite(scale) or scale <= 0:
+            raise ValueError(f"calibration scale for {mask_kind} must be finite and > 0, got {scale}")
+
+    def calibrated_predictor(masked_image: np.ndarray, mask: np.ndarray, *, info: ImageInfo) -> Prediction:
+        mean, std = predictor(masked_image, mask, info=info)
+        scale = scale_per_kind[info.mask_kind]
+        return Prediction(mean=mean, std=np.asarray(std) * scale)
+
+    return calibrated_predictor
