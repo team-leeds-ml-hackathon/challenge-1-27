@@ -16,7 +16,7 @@ src/trustfill/
 │   ├── biharmonic.py
 │   └── template_reconstruct.py
 ├── uq/                  uncertainty (UQ) methods
-│   ├── baseline.py      calibrated global baseline
+│   ├── baseline.py      global baseline: std of the observed pixels
 │   ├── distance.py
 │   ├── roughness.py
 │   ├── disagreement.py
@@ -25,8 +25,9 @@ src/trustfill/
 ├── joint/               methods that return mean and std together
 │   ├── template_joint.py
 │   └── template_trained.py   for methods that learn from data first
-├── calibration/         offline baseline calibration
-│   ├── calibrate_baseline.py
+├── calibration/         offline calibration: one std scale per mask kind
+│   ├── samples.py       self-supervised samples (extra hidden pixels)
+│   ├── calibrate.py     fits the scales; run as a script
 │   └── calibration_params.json
 └── _vendor/
     └── scoring_client.py   exact copy of the organisers' client; don't edit
@@ -152,41 +153,50 @@ predictor = calibrated(pair(reconstruct, UQ_METHODS["distance"]), scale_per_kind
 4. Run `pytest`, then select the method ID in the notebook
    (`RECONSTRUCTION_METHOD`, or `SELECTED_UQ_METHODS` / `SUBMIT_UQ_METHODS`).
 
-Don't register the template files themselves. UQ methods must currently be
-independent of the baseline: don't import `uq/baseline.py` or its calibration.
+Don't register the template files themselves. After adding a UQ or joint
+method, calibrate it (see below).
 
-## Calibrated baseline
+## Calibration
 
-The `baseline` UQ method predicts one value per image:
+Most UQ methods get the *shape* of the uncertainty roughly right (bigger far
+from data, bigger on rough ground) but not its *size*. Calibration multiplies
+a method's std by one number per mask kind, chosen so the std matches the
+errors the method really makes. Every UQ and joint method is calibrated this
+way, including the `baseline` (std of the observed pixels), which makes it
+the calibrated reference the other methods must beat.
+
+The true values inside the challenge's holes are only on the scoring server,
+so calibration uses self-supervised samples (`calibration/samples.py`):
+
+1. For each image and mask kind, take an official mask of that kind from
+   another image of the same dataset and use it to hide extra visible pixels.
+   Try a few flips and keep the one that hides the most. Cutoff holes stay at
+   the bottom (where the scan ends), and cutoff images get no artificial
+   cutoff hole.
+2. Run the method on the image with its own and the extra holes. The masked
+   image is NaN on all of them, so the method can't see the answer.
+3. Compare the fill with the true values at the extra pixels only.
+4. For each mask kind, the scale is the Gaussian maximum-likelihood value
+   `sqrt(mean(((truth - mean) / std) ** 2))` over all compared pixels.
+
+The scales are stored in `calibration/calibration_params.json`, keyed by
+method name (`"biharmonic+distance"` for a pair, the method ID for a joint
+method), with the datasets, seed and date used. Apply them with
+`calibrated(predictor, load_scale_per_kind(name))`.
+
+Calibration uses the visible pixels of the challenge images themselves
+(`afm_height` and `topography` so far), never hidden ground truth. These are
+the same images the server scores, so state it as an assumption of the
+method, not as an independent test. Scales for other datasets are
+extrapolated.
+
+Recalibrate after adding or changing a method, or when data changes (needs
+the datasets in `data/`; it stops if one is missing):
 
 ```text
-std = alpha * std(observed pixels)
+python -m trustfill.calibration.calibrate                        # all registered UQ and joint methods
+python -m trustfill.calibration.calibrate --uq distance --joint  # just one
 ```
 
-`alpha` is a single number fitted by Gaussian maximum likelihood, one per
-reconstruction method, and stored in `calibration/calibration_params.json`.
-The notebook loads the alpha for the selected reconstructor.
-
-The calibration is self-supervised; hidden ground truth is never used:
-
-1. Take official masks from the same dataset as shape templates, grouped by
-   mask kind.
-2. For each image and each mask kind, pick one template and the best of four
-   horizontal/vertical flips, and keep only the pixels that are visible in
-   that image.
-3. Reconstruct with the original mask plus this artificial mask.
-4. Compare the reconstruction with the true values at the artificial pixels,
-   which were visible all along.
-
-The datasets used, seed, thresholds and counts are recorded in the JSON. The
-images are the challenge inputs themselves, so this is transductive: state it
-as an assumption, not as an independent validation. So far only `topography`
-and `afm_height` were used.
-
-Recalibrate after changing a reconstruction method or the data:
-
-```text
-python -m trustfill.calibration.calibrate_baseline
-```
-
-The notebook never runs the calibration; it only reads the JSON.
+Trained methods aren't calibrated by this script yet, because they need to be
+fitted first. The notebook never runs the calibration; it only reads the JSON.

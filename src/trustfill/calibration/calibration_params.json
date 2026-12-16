@@ -1,74 +1,143 @@
 {
-  "calibrations": {
-    "biharmonic": {
-      "baseline": {
-        "alpha": 0.9818435030861057,
-        "n_samples": 432,
-        "n_pixels": 4784696,
-        "dataset_stats": {
-          "afm_height": {
-            "n_targets": 21,
-            "n_samples": 126,
-            "n_pixels": 1390146,
-            "n_skipped": 0,
-            "skipped": {},
-            "artificial_mask_type_counts": {
-              "blobs": 21,
-              "cutoff": 21,
-              "dropped_pixels": 21,
-              "lakes": 21,
-              "random_lines": 21,
-              "scan_lines": 21
-            },
-            "union_missing_fraction_mean": 0.37506684802827384
-          },
-          "topography": {
-            "n_targets": 51,
-            "n_samples": 306,
-            "n_pixels": 3394550,
-            "n_skipped": 0,
-            "skipped": {},
-            "artificial_mask_type_counts": {
-              "blobs": 51,
-              "cutoff": 51,
-              "dropped_pixels": 51,
-              "lakes": 51,
-              "random_lines": 51,
-              "scan_lines": 51
-            },
-            "union_missing_fraction_mean": 0.3767859764348448
-          }
-        },
-        "artificial_mask_type_counts": {
-          "blobs": 72,
-          "cutoff": 72,
-          "dropped_pixels": 72,
-          "lakes": 72,
-          "random_lines": 72,
-          "scan_lines": 72
-        },
-        "union_missing_fraction_mean": 0.37628456398292826,
-        "protocol": {
-          "name": "self_supervised_union_official_mask_calibration",
-          "datasets": [
-            "afm_height",
-            "topography"
-          ],
-          "seed": 0,
-          "mask_sources": "official masks grouped by mask kind from the same dataset",
-          "artificial_mask_selection": "one random official template per target image and mask kind; best of four horizontal/vertical flips",
-          "minimum_residual_pixels": 128,
-          "maximum_union_missing_fraction": 0.8,
-          "minimum_observed_pixels": 4096,
-          "observed_scale": "population standard deviation of observed pixels after union mask",
-          "loss": "Gaussian NLL, closed-form global alpha",
-          "residual_mask": "artificial missing pixels that were originally visible",
-          "uses_hidden_ground_truth": false,
-          "weighting": "pixel"
-        },
-        "generated_at": "2026-12-15T19:39:09.755685+00:00"
-      }
-    }
+  "schema_version": 2,
+  "protocol": {
+    "samples": "self-supervised: for each image and mask kind, an official mask of that kind from another image of the same dataset hides extra visible pixels; only those are compared",
+    "orientations": "best of four flips; cutoff only left-right, and cutoff images skipped for cutoff",
+    "minimum_residual_pixels": 128,
+    "maximum_union_missing_fraction": 0.8,
+    "minimum_observed_pixels": 4096,
+    "fit": "Gaussian maximum likelihood: scale = sqrt(mean(((truth - mean) / std)^2)) per mask kind",
+    "weighting": "every compared pixel of a mask kind counts equally",
+    "uses_hidden_ground_truth": false
   },
-  "schema_version": 1
+  "calibrations": {
+    "biharmonic+baseline": {
+      "scale_per_kind": {
+        "scan_lines": 0.2668277353081301,
+        "random_lines": 0.16062760918277613,
+        "lakes": 0.5758029773314425,
+        "blobs": 0.2586058060175922,
+        "dropped_pixels": 0.12660509366694753,
+        "cutoff": 1.8141949295492947
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-16T00:22:11+00:00"
+    },
+    "biharmonic+disagreement": {
+      "scale_per_kind": {
+        "scan_lines": 1.257729412611082,
+        "random_lines": 0.7539659034498908,
+        "lakes": 2.2044627382812227,
+        "blobs": 1.0670305726784097,
+        "dropped_pixels": 0.597791958666504,
+        "cutoff": 4.986925431796806
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-16T00:23:13+00:00"
+    },
+    "biharmonic+distance": {
+      "scale_per_kind": {
+        "scan_lines": 0.5348956063528768,
+        "random_lines": 0.33659520307263746,
+        "lakes": 0.9660734166965309,
+        "blobs": 0.48227265034424366,
+        "dropped_pixels": 0.26833511723765857,
+        "cutoff": 1.9392981593179193
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-16T00:24:13+00:00"
+    },
+    "biharmonic+roughness": {
+      "scale_per_kind": {
+        "scan_lines": 0.22780375332961,
+        "random_lines": 0.1314934982585141,
+        "lakes": 0.5390945004143702,
+        "blobs": 0.22174740486031275,
+        "dropped_pixels": 0.10379365560293187,
+        "cutoff": 1.7798858424119164
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-16T00:25:13+00:00"
+    }
+  }
 }

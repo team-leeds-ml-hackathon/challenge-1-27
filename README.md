@@ -32,11 +32,12 @@ Check everything works with `pytest`.
 - Reconstruction: `biharmonic`.
 - Uncertainty (UQ): `baseline`, `distance`, `roughness`, `disagreement`.
 
-`baseline` is calibrated (one fitted scale per reconstruction method). The
-other three are reference methods with hand-set constants. Each contributor
-may add one reconstruction and one UQ method; duplicates will be merged later.
+Every UQ method's std is calibrated: multiplied by one fitted scale per mask
+kind. `baseline` (std of the observed pixels, calibrated) is the reference
+to beat. Each contributor may add one reconstruction and one UQ method;
+duplicates will be merged later.
 
-How methods work, how to add one, and how the baseline is calibrated:
+How methods work, how to add one, and how calibration works:
 [`src/trustfill/README.md`](src/trustfill/README.md).
 
 ## Notebook and data
