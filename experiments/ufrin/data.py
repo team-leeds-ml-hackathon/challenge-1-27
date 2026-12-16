@@ -440,8 +440,11 @@ def robust_normalise(
     """Normalise by median/MAD using only observed finite pixels.
 
     Returned arrays keep any NaN values, so the caller can still identify the
-    original missing region. The scale is the MAD-based robust standard
-    deviation, with a standard-deviation and then 1.0 fallback for flat maps.
+    original missing region. The scale is the larger of the MAD-based
+    standard deviation and the 5-95 % range scaled for a normal distribution.
+    The latter stops real features (not just outliers) from being normalised
+    into extreme target values. There are standard-deviation and 1.0 fallbacks
+    for flat maps.
     """
 
     array = np.asarray(image, dtype=np.float64)
@@ -454,7 +457,14 @@ def robust_normalise(
 
     centre = float(np.median(observed))
     mad = float(np.median(np.abs(observed - centre)))
-    scale = 1.4826 * mad
+    robust_sigma = 1.4826 * mad
+    # AFM images can have real features (deep pits, tall islands) covering a
+    # substantial minority of pixels. A background-only MAD then collapses and
+    # makes the target values enormous. Use a 5-95 % range floor so those
+    # features set the scale without letting a few extreme pixels dominate.
+    low, high = np.percentile(observed, [5.0, 95.0])
+    range_sigma = float(high - low) / 3.289707
+    scale = max(robust_sigma, range_sigma)
     if not np.isfinite(scale) or scale <= 1e-12:
         scale = float(np.std(observed))
     if not np.isfinite(scale) or scale <= 1e-12:

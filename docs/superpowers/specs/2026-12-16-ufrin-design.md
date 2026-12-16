@@ -90,9 +90,11 @@ the real teammate models with the same `Prediction(mean, std)` interface.
 
 For each image and mask:
 
-1. Use only observed finite pixels. Centre by their median and scale by
-   `1.4826 * MAD`; fall back to the standard deviation, then 1.0, if MAD is
-   zero. This keeps a large missing-region mask from changing the height scale.
+1. Use only observed finite pixels. Centre by their median and use
+   `max(1.4826 * MAD, (p95 - p5) / 3.2897)` as the scale, falling back to the
+   standard deviation and then 1.0 for flat maps. The 5-95 % floor prevents real
+   features that occupy a minority of the image from being normalised into
+   extreme targets while keeping the scale independent of the hidden values.
 2. Build a smooth coarse fill: pool the observed masked image and its
    availability mask to 64 x 64, normalised-convolve at low resolution,
    upsample bilinearly, and force observed pixels back to the normalised

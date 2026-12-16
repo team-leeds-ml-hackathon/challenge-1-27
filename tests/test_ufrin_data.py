@@ -147,6 +147,17 @@ class MaskAndNormalisationTests(_TempDirCase):
         self.assertEqual(scale_clean, scale_holes)
         self.assertTrue(np.allclose(norm_clean[~mask], norm_holes[~mask]))
 
+    def test_normalisation_scale_does_not_collapse_on_large_features(self) -> None:
+        rng = np.random.default_rng(0)
+        values = rng.normal(size=1000)
+        values[:200] = -100.0
+        image = values.reshape(20, 50)
+        mask = np.zeros_like(image, dtype=bool)
+
+        _normalised, _centre, scale = ufrin_data.robust_normalise(image, mask)
+
+        self.assertGreater(scale, 10.0)
+
     def test_eval_samples_expose_truth_and_masked_pixels(self) -> None:
         image = np.arange(16, dtype=np.float32).reshape(4, 4)
         path = self.root / "one.npz"
