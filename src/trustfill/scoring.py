@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
@@ -23,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from ._vendor import scoring_client as ch
-from .data import DATA_DIR
+from .data import DATA_DIR, REPO_ROOT
 
 OFFICIAL_METRICS = list(ch.METRICS)
 SCORE_COLUMNS = [
@@ -51,17 +52,38 @@ def score_official(
 ) -> dict[str, Any]:
     """Send one prediction set to the official scoring server and return its result.
 
-    Nothing is printed or shown; the caller saves the result.
+    maps_per_group: error-map rows per mask type, 0-3 (0 = metrics only).
+
+    The scores are not printed; the caller saves them. Error maps, if asked
+    for, are shown in the notebook and returned in the result. They contain
+    ground truth: look at them, but never use them for training or tuning.
     """
 
+    # The client only asks the server for maps when show_maps is True.
     return ch.check(
         predictions,
         dataset,
         data_dir=str(DATA_DIR),
         verbose=False,
-        show_maps=False,
+        show_maps=maps_per_group > 0,
         maps_per_group=maps_per_group,
     )
+
+
+def git_commit() -> str:
+    """Return the current git commit (short hash), or "unknown" if git isn't available."""
+
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return result.stdout.strip()
 
 
 def validate_predictions(
@@ -101,24 +123,6 @@ def validate_predictions(
             raise ValueError(f"{name}[{sid}]: std must be positive at missing pixels")
         if not (std[observed] == 0).all():
             raise ValueError(f"{name}[{sid}]: std must be zero outside the missing mask")
-
-
-def build_predictions(
-    means: Mapping[str, np.ndarray],
-    uncertainties: Mapping[str, Mapping[str, np.ndarray]],
-    uq_name: str,
-) -> dict[str, dict[str, np.ndarray]]:
-    """Assemble the official payload for one uncertainty method without copying arrays."""
-
-    if uq_name not in uncertainties:
-        raise ValueError(f"uncertainty method '{uq_name}' is not available")
-    stds = uncertainties[uq_name]
-    if set(means) != set(stds):
-        raise ValueError(f"{uq_name}: mean and std image ids do not match")
-    return {
-        image_id: {"mean": means[image_id], "std": stds[image_id]}
-        for image_id in means
-    }
 
 
 def prediction_fingerprint(
