@@ -249,3 +249,24 @@ $py = "$env:USERPROFILE\AppData\Local\anaconda3\envs\trust_the_fill\python.exe"
 Results, plots and the conclusion are in
 `results/ufrin/directional_benchmark/experiment_report.md`. No training and no
 official hidden test are used.
+
+## Reliability and predictor-complementarity analysis
+
+This analysis compares the existing U-FRIN checkpoint with normalized
+convolution, boundary-row continuation, and harmonic fill. It also computes
+fixed-weight U-FRIN+B0 fusion, disagreement-risk correlations, risk-coverage
+curves, distance-conditioned calibration, error-ranking metrics, and the
+shallow-cutoff B1 hybrid. It uses the 17 complete external validation images
+and the local target self-supervised samples.
+
+```powershell
+$py = "$env:USERPROFILE\AppData\Local\anaconda3\envs\trust_the_fill\python.exe"
+& $py -m experiments.ufrin.reliability_analysis `
+    --out-dir "results\ufrin\reliability"
+& $py -m experiments.ufrin.cutoff_harmonic_supplement
+& $py -m experiments.ufrin.fusion_group_cv
+```
+
+Results and plots are in `results/ufrin/reliability/`; the report is
+`results/ufrin/reliability/experiment_report.md`. No model is trained and no
+official hidden test is used.
