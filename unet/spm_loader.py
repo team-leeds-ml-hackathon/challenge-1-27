@@ -7,7 +7,6 @@ spm_loader.py: load and view the real AFM scans in data/raw_scans/.
     height, info = load_spm(paths[0])           # height map in nm
     show_scans(["020C-small", "023C-large"])    # look at one or a few
     height, info = load_ibw("scan.ibw")         # Asylum .ibw files (needs igor2)
-    height, info = load_gwy("scan.gwy")         # Gwyddion .gwy files (needs gwyfile)
 
 Most files are Bruker NanoScope .spm files: a text header followed by raw
 integer images. Each file holds 3 channels (Height Sensor, Amplitude Error,
@@ -183,40 +182,6 @@ def load_ibw(path, channel="HeightRetrace", flatten=None):
         "unit": unit,
         "scan_size_nm": pixel_nm * image.shape[1],
         "pixel_nm": pixel_nm,
-        "shape": image.shape,
-    }
-    return image, info
-
-
-def load_gwy(path, channel="Position Z", flatten=None):
-    """
-    Load one channel of a Gwyddion .gwy file, height in nm.
-    Returns (image, info) like load_spm. Needs the gwyfile package.
-    """
-    import gwyfile
-
-    flatten = CONFIG["flatten"] if flatten is None else flatten
-    channels = gwyfile.util.get_datafields(gwyfile.load(path))
-    if channel not in channels:
-        raise ValueError(f"{channel!r} not in {os.path.basename(path)}; channels are {list(channels)}")
-    field = channels[channel]
-
-    # Gwyddion stores heights and lengths in SI units (metres); row 0 is already the top
-    image = np.array(field.data, dtype=float)
-    unit = field["si_unit_z"]["unitstr"]
-    if unit == "m":
-        image, unit = image * 1e9, "nm"
-
-    if flatten:
-        image = flatten_lines(image)
-
-    size = field.xreal * 1e9          # scan width in nm
-    info = {
-        "name": os.path.basename(path),
-        "channel": channel,
-        "unit": unit,
-        "scan_size_nm": size,
-        "pixel_nm": size / image.shape[1],
         "shape": image.shape,
     }
     return image, info

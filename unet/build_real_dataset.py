@@ -24,7 +24,7 @@ import os
 
 import numpy as np
 
-from spm_loader import flatten_lines, load_gwy, load_ibw, load_spm
+from spm_loader import load_ibw, load_spm
 
 
 # Paths are built from this file's location (unet/), so they work from any working folder.
@@ -37,8 +37,7 @@ CONFIG = {
     "flatten": True,     # level each scan line (see spm_loader.flatten_lines)
 
     # Height channel read from each file type, unless a source sets its own "channel"
-    "default_channels": {".spm": "Height Sensor", ".ibw": "HeightRetrace", ".gwy": "Position Z",
-                         ".npz": "height_nm"},
+    "default_channels": {".spm": "Height Sensor", ".ibw": "HeightRetrace"},
 
     # Scans left out of the dataset, with the reason. The raw files are kept in
     # data/raw_scans/, they are just not saved to real_scans.npz. Add to this list
@@ -78,9 +77,6 @@ CONFIG = {
         "data/raw_scans/bcp_pe_b_peo/240123_s4-060C-large.0_00068.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
         "data/raw_scans/bcp_pe_b_peo/240123_s4-070C-large.0_00063.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
         "data/raw_scans/bcp_pe_b_peo/240123_s4-080C-large.0_00061.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "data/raw_scans/prx_tio2/SPM2_MP_20210930_S001_X002_05000.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "data/raw_scans/prx_tio2/SPM2_MP_20210930_S001_X006_010000.0_10000.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "data/raw_scans/ito_pyramids/ito_textured_1.gwy": "visual check 2026-12-16: does not look like the challenge surfaces",
     },
 
     # One entry per source folder: what it is and where it came from
@@ -129,66 +125,19 @@ CONFIG = {
             "reference": "University of Sheffield ORDA, figshare 32923832",
             "licence": "CC BY 4.0",
         },
-        "prx_tio2": {
-            "folder": "data/raw_scans/prx_tio2",
-            "material": "mixed-phase TiO2 photoelectrode",
-            "reference": "PRX Energy 2025 KPFM data, Zenodo 15235592 (fig. 1a,b)",
-            "licence": "CC BY 4.0",
-        },
-        "ito_pyramids": {
-            "folder": "data/raw_scans/ito_pyramids",
-            "flip_sign": True,              # inverted pyramids (pits): flip to get raised facets
-            "material": "textured ITO substrate, inverted pyramids (15 um scan)",
-            "reference": "Zenodo 24483404 (Fig. 14); 24469017 is restricted, not downloaded",
-            "licence": "CC BY 4.0",
-        },
-        # Luna Wang's prepared 256x256 maps (team OneDrive). Each original also has
-        # cropped / flipped copies ('__augNN'), which must stay in the same split group
-        # as their original (not yet handled in split.py).
-        # Pixel size is not recorded, so scan size is unknown (NaN).
-        "luna_afmlevel": {
-            "folder": "data/raw_scans/luna_afmlevel",
-            "material": "afMLevel AFM maps (levelled)",
-            "reference": "Luna Wang, team OneDrive 'Waals epitaxy of 2D materials&afmlevel dataset'",
-            "licence": "unknown: ask Luna",
-        },
-        "luna_rajan2025_tise2": {
-            "folder": "data/raw_scans/luna_rajan2025_tise2",
-            "material": "TiSe2 / TiTe2 / Cr2Te3 2D-material films (Rajan 2025)",
-            "reference": "Luna Wang, team OneDrive 'Waals epitaxy of 2D materials&afmlevel dataset'",
-            "licence": "unknown: ask Luna",
-        },
     },
 }
-
-
-def load_npz(path, channel, flatten):
-    """
-    Load a prepared height map saved as .npz (array `channel`, already in nm).
-    Returns (image, info) like load_spm; the scan size is not stored, so it is NaN.
-    """
-    image = np.load(path)[channel].astype(float)
-    if flatten:
-        image = flatten_lines(image)
-    info = {"unit": "nm", "scan_size_nm": np.nan, "pixel_nm": np.nan}
-    return image, info
 
 
 def load_height(path, details, flatten):
     """
     Height map in nm of one raw file. The reader is chosen by the extension
-    (.spm Bruker, .ibw Asylum, .gwy Gwyddion, .npz prepared map), the channel
-    by the source or file type.
+    (.spm Bruker, .ibw Asylum), the channel by the source or file type.
     """
     extension = os.path.splitext(path)[1]
     channel = details.get("channel", CONFIG["default_channels"][extension])
-    loaders = {".spm": load_spm, ".ibw": load_ibw, ".gwy": load_gwy, ".npz": load_npz}
-    height, info = loaders[extension](path, channel, flatten)
-
-    # Pits become bumps: z -> -z (for sources marked flip_sign)
-    if details.get("flip_sign", False):
-        height = -height
-    return height, info
+    loaders = {".spm": load_spm, ".ibw": load_ibw}
+    return loaders[extension](path, channel, flatten)
 
 
 def build():
@@ -298,8 +247,7 @@ def scan_table(source=None):
     _images, manifest = load_real_dataset(source)
 
     # File type from the extension: .spm = Bruker NanoScope, .ibw = Asylum Research
-    file_types = {".spm": "Bruker .spm", ".ibw": "Asylum .ibw", ".gwy": "Gwyddion .gwy",
-                  ".npz": "prepared .npz"}
+    file_types = {".spm": "Bruker .spm", ".ibw": "Asylum .ibw"}
 
     lines = [
         "| # | id | file | type | material | pixels | scan size (um) | nm/px | height range (nm) |",
@@ -340,11 +288,8 @@ def browse_real_dataset(source=None, cmap="afmhot", width_px=450):
         lo, hi = np.percentile(height, [1, 99])
         size_um = entry["scan_size_nm"] / 1000
 
-        # Axes in um, or in pixels when the scan size is unknown (NaN, e.g. Luna's .npz maps)
-        if np.isnan(size_um):
-            extent, unit = [0, height.shape[1], height.shape[0], 0], "px"
-        else:
-            extent, unit = [0, size_um, size_um, 0], "um"
+        # Axes in um
+        extent, unit = [0, size_um, size_um, 0], "um"
 
         fig, ax = plt.subplots(figsize=(6.5, 5.5))
         im = ax.imshow(height, cmap=cmap, vmin=lo, vmax=hi,
