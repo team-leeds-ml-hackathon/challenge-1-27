@@ -1,45 +1,37 @@
-"""Template for a new inpainting (reconstruction) method.
+"""Template for a new reconstruction (inpainting) method.
 
-Copy this file to ``<method_id>.py`` in this directory (``src/trustfill/reconstruct/``),
-implement ``reconstruct``, and register the resulting function in
-``src/trustfill/__init__.py``:
+How to use it:
+1. Copy this file to a new file in this folder, named after your method,
+   e.g. ``reconstruct/my_fill.py``.
+2. Write the body of ``reconstruct`` below.
+3. Register it in ``src/trustfill/__init__.py`` with two lines:
 
-    from .reconstruct.<method_id> import reconstruct as <method_id>_reconstruct
-    RECONSTRUCTORS["<method_id>"] = <method_id>_reconstruct
+       from .reconstruct.my_fill import reconstruct as my_fill_reconstruct
+       RECONSTRUCTORS["my_fill"] = my_fill_reconstruct
 
-Do not import or register this template file itself.
+4. Run ``pytest``.
+
+Don't register this template file itself.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
+from ..interface import ImageInfo
 
-def reconstruct(masked_image: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """Fill missing pixels and return the full mean image.
 
-    Parameters
-    ----------
-    masked_image:
-        Two-dimensional image in the original physical units. Observed pixels
-        are finite. Missing pixels are represented by NaN.
-    mask:
-        Two-dimensional boolean array using the official convention:
-        ``True`` marks a missing pixel and ``False`` marks an observed pixel.
+def reconstruct(masked_image: np.ndarray, mask: np.ndarray, *, info: ImageInfo) -> np.ndarray:
+    """Fill the missing pixels and return the full image (the "mean").
 
-    Returns
-    -------
-    mean:
-        Two-dimensional NumPy array with the same shape and units as
-        ``masked_image``. Missing pixels are filled. Observed pixels must be
-        preserved, and the result must be finite everywhere.
+    masked_image: 2-D image in its original units. Missing pixels are NaN.
+    mask:         2-D boolean array, True where a pixel is missing.
+    info:         facts about the image: info.mask_kind, info.dataset,
+                  info.seed (use it for any randomness), ...
 
-    Notes
-    -----
-    Do not modify ``masked_image`` or ``mask`` in place. Perform any
-    method-specific normalization inside your method, then return values in the
-    input units. Keep the official image IDs, shapes, and spatial resolution
-    unchanged.
+    Return a 2-D array with the same shape. It must be finite at every
+    missing pixel. Observed pixels are put back by the pipeline, so you don't
+    need to copy them yourself. Don't change the inputs in place.
     """
 
-    raise NotImplementedError("Implement the inpainting method here.")
+    raise NotImplementedError("Write your reconstruction method here.")

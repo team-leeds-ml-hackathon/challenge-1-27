@@ -5,8 +5,10 @@ from __future__ import annotations
 import numpy as np
 from skimage.restoration import inpaint_biharmonic
 
+from ..interface import ImageInfo
 
-def reconstruct(masked_image: np.ndarray, mask: np.ndarray) -> np.ndarray:
+
+def reconstruct(masked_image: np.ndarray, mask: np.ndarray, *, info: ImageInfo) -> np.ndarray:
     """Fill missing pixels with biharmonic inpainting.
 
     Parameters
@@ -16,6 +18,8 @@ def reconstruct(masked_image: np.ndarray, mask: np.ndarray) -> np.ndarray:
         ``mask`` are missing and represented by NaN.
     mask:
         Boolean array where ``True`` marks a missing pixel.
+    info:
+        Facts about the image (not used by this method).
 
     Returns
     -------

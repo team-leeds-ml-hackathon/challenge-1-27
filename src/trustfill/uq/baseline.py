@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 
+from ..interface import ImageInfo
 from ._common import _finalize_std, _observed_scale, _prepare_inputs
 
 # The fitted parameters live next to the calibration script that writes them.
@@ -78,7 +79,7 @@ def make_calibrated_baseline(alpha: float) -> Callable[..., np.ndarray]:
     -------
     estimate_std:
         A UQ callable with the standard signature
-        ``estimate_std(masked_image, mask, mean, *, mask_kind) -> std``.
+        ``estimate_std(masked_image, mask, mean, *, info) -> std``.
     """
 
     alpha = float(alpha)
@@ -90,7 +91,7 @@ def make_calibrated_baseline(alpha: float) -> Callable[..., np.ndarray]:
         mask: np.ndarray,
         mean: np.ndarray,
         *,
-        mask_kind: str,
+        info: ImageInfo,
     ) -> np.ndarray:
         """Return a constant global standard deviation at every missing pixel."""
 
