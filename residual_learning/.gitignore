@@ -12,3 +12,6 @@ CLAUDE.md
 
 # Training outputs (checkpoints, history): never committed
 results/
+
+# Trained weights (models/<name>/model.pt): never committed; calibration.json is
+models/**/*.pt

@@ -1,14 +1,104 @@
- # UNet inpainting: data
+# Residual-learning UNet
 
-Real AFM height scans from public datasets, used alongside the hackathon
-images to train the UNet. `data.py` loads everything it trains on.
+Uncertainty-aware inpainting of the AFM topography images with a UNet that
+corrects a classical fill, rather than generating the image from scratch.
 
-## Needs updating
+## The idea
 
-1. Re-validate the same model (`unet_main`) with an equal weighting of nrmse,
-   nmae, psnr, ssim, pearson, crps, calib_error, coverage_90 and
-   unc_err_corr, giving two models to compare in a notebook.
-2. Make both models callable through the main pipeline.
+A residual-learning approach: the network learns a correction to an image
+that has already been filled by a classical method. The Gaussian process
+gives better results than the biharmonic fill, but it is slow (about 10 s
+per image), and making training samples with it for hundreds of frames would
+take far too long in the time given. So every training image is randomly
+masked, pre-filled with the biharmonic fill, and paired with its unmasked
+original. This gives two benefits:
+
+- the UNet starts from the biharmonic fill (mean = fill + correction), so it
+  only has to learn to improve on it, not to beat it from nothing;
+- the network specialises in correction rather than image generation.
+
+The UNet also gives a std for every pixel, the uncertainty of its fill.
+
+The hackathon's AFM images are part of the training set: their own gaps are
+left untouched, and new masks are added on top, so the network learns the
+surfaces of the test set. Only the newly hidden pixels are scored. Because
+the network has seen those images, validation is done on real AFM scans that
+are held out of training instead.
+
+The hackathon scores with nrmse, nmae, psnr, ssim, pearson, crps,
+calib_error, coverage_90 and unc_err_corr. The UNet is trained and validated
+on CRPS (divided by the data range), and checkpoints are saved every 5
+epochs, so it can be re-validated on all 9 metrics without retraining.
+
+## The pipeline (what was done)
+
+1. **Real scans**: AFM height scans from 7 public datasets (table below) are
+   read from their raw files (`build_real_dataset.py`) and tilt-corrected by
+   a plane fit (`data.py`). The hackathon images are never levelled.
+2. **Split** by whole sample group, never by pixel (`split.py`): 83 real
+   scans for training, 24 for validation. All 51 hackathon images are
+   training only. The test set is the hackathon's own scoring server.
+3. **Flips**: every training image is used 4 ways (original, mirrored
+   left-right, mirrored top-bottom, rotated 180°), keeping the scan rows
+   horizontal: 536 frames (`training_samples.py`).
+4. **Every epoch, every frame becomes a new sample**: a random 256 × 256
+   crop (large scans give a different area each time), scaled to 0-1, a
+   random mask of one of the 6 challenge mask types (`masks.py`), then the
+   biharmonic pre-fill.
+5. **The UNet** (`unet_model.py`, adapted from my dissertation): pre-fill +
+   mask in, mean + std out. Trained for 75 epochs with the CRPS loss
+   (`run_unet_training.py`).
+6. **Validation**: the 24 validation scans × 6 mask types (144 fixed
+   samples) every epoch. The best epoch is kept, then one factor k scales
+   the std to the lowest validation CRPS.
+7. **Re-validation** on the equally weighted average of all 9 metrics, each
+   compared with biharmonic + constant std (`revalidate_unet_avg.py`,
+   `metrics.py`), without retraining.
+8. **Testing**: the scoring server, through the team notebook.
+
+`pipeline.ipynb` shows every step with plots: the data, the masks, the
+training samples, training per epoch, the two models and an example of each
+on the hackathon images.
+
+## The two models
+
+Both come from the same training run. The re-validation picked the same
+epoch (75), so they differ only in the std scale k:
+
+| Model | Chosen on | k | Validation CRPS | Coverage at 90% |
+|---|---|---|---|---|
+| `residual_learning_unet_crps` | CRPS | 1.06 | 0.0240 | 0.85 |
+| `residual_learning_unet_avg` | average of the 9 metrics | 1.26 | 0.0242 | 0.89 |
+
+Each one is in `models/<name>/`: `model.pt` (the weights, about 30 MB, not
+in git) and `calibration.json` (k and how it was chosen).
+
+## Where they are called
+
+- **This folder**: `residual_learning_unet_crps.py` and
+  `residual_learning_unet_avg.py`. Each has `predict(masked_image, mask,
+  info=...)`, which returns one mean array and one std array for one image,
+  like the Gaussian process.
+- **The team pipeline**: `src/trustfill/ml/` links to them, and they are
+  registered in `trustfill.ML_METHODS` under the same two names.
+- **The team notebook** (`notebooks/01_dev_pipeline.ipynb`): put the names in
+  `SELECTED_ML_METHODS`, and in `SUBMIT_METHODS` to score them. They already
+  scale their own std, so the team calibration leaves them alone.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `build_real_dataset.py`, `spm_loader.py` | read the raw scans into `data/training_data/real_scans.npz` |
+| `split.py` | train / validation split |
+| `data.py`, `utils.py` | load and level the scans; biharmonic fill, plotting helpers |
+| `masks.py` | random masks of the 6 challenge types |
+| `training_samples.py` | flips, crop, 0-1 scaling, mask and pre-fill |
+| `unet_model.py` | the UNet and the CRPS loss |
+| `run_unet_training.py` | training (writes `results/<run>/`, not in git) |
+| `metrics.py`, `revalidate_unet_avg.py` | the 9 metrics and the re-validation |
+| `residual_learning_unet_crps.py`, `residual_learning_unet_avg.py` | prediction for the pipeline |
+| `pipeline.ipynb` | the whole pipeline, step by step |
 
 ## Datasets used
 
