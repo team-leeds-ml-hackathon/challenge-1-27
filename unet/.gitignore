@@ -1,8 +1,6 @@
-# Data: downloaded or rebuilt by the scripts, never committed (see README.md)
-raw_scans/
-training_data/
-# hackathon data, from the organisers' server
-competition_data/
+# Data, never committed (see README.md): data/competition_data/ (from the
+# organisers' server), data/raw_scans/ (downloaded), data/training_data/ (rebuilt)
+data/
 
 # Python and Jupyter clutter
 __pycache__/
@@ -11,3 +9,6 @@ __pycache__/
 
 # Personal Claude Code instructions: local only
 CLAUDE.md
+
+# Training outputs (checkpoints, history): never committed
+results/

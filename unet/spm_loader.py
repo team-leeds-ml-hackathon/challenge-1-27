@@ -1,5 +1,5 @@
 """
-spm_loader.py: load and view the real AFM scans in raw_scans/.
+spm_loader.py: load and view the real AFM scans in data/raw_scans/.
 
     from spm_loader import list_scans, load_spm, show_scans
 
@@ -26,7 +26,7 @@ import numpy as np
 UNET_DIR = os.path.dirname(os.path.abspath(__file__))
 
 CONFIG = {
-    "folder": os.path.join(UNET_DIR, "raw_scans", "bcp_pe_b_peo"),   # default folder for list_scans / show_scans
+    "folder": os.path.join(UNET_DIR, "data", "raw_scans", "bcp_pe_b_peo"),   # default folder for list_scans / show_scans
     "channel": "Height Sensor",     # default channel to load
     "flatten": True,                # remove tilt / line offsets when loading
     "cmap": "afmhot",

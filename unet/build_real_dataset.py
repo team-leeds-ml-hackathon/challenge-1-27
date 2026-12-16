@@ -9,9 +9,9 @@ build_real_dataset.py: gather every real AFM height scan into one .npz file.
     scan_table()                            # notebook markdown table of every scan
     removed_table()                         # notebook table of the scans left out by hand
 
-Reads the raw scans in raw_scans/<source>/ (which are never changed), takes
+Reads the raw scans in data/raw_scans/<source>/ (which are never changed), takes
 the height channel in nm, levels each scan line, and saves them all to
-training_data/real_scans.npz with a manifest .json beside it. Scans listed in
+data/training_data/real_scans.npz with a manifest .json beside it. Scans listed in
 CONFIG["removed"] are left out.
 
 The scans have different sizes (256-2048 px), so they can't be stacked into
@@ -24,7 +24,7 @@ import os
 
 import numpy as np
 
-from spm_loader import load_gwy, load_ibw, load_spm
+from spm_loader import flatten_lines, load_gwy, load_ibw, load_spm
 
 
 # Paths are built from this file's location (unet/), so they work from any working folder.
@@ -32,127 +32,157 @@ from spm_loader import load_gwy, load_ibw, load_spm
 UNET_DIR = os.path.dirname(os.path.abspath(__file__))
 
 CONFIG = {
-    "output_dir": os.path.join(UNET_DIR, "training_data"),
+    "output_dir": os.path.join(UNET_DIR, "data", "training_data"),
     "output_name": "real_scans",
     "flatten": True,     # level each scan line (see spm_loader.flatten_lines)
 
     # Height channel read from each file type, unless a source sets its own "channel"
-    "default_channels": {".spm": "Height Sensor", ".ibw": "HeightRetrace", ".gwy": "Position Z"},
+    "default_channels": {".spm": "Height Sensor", ".ibw": "HeightRetrace", ".gwy": "Position Z",
+                         ".npz": "height_nm"},
 
     # Scans left out of the dataset, with the reason. The raw files are kept in
-    # raw_scans/, they are just not saved to real_scans.npz. Add to this list
+    # data/raw_scans/, they are just not saved to real_scans.npz. Add to this list
     # after looking through the scans in pipeline.ipynb, then rebuild and rerun split.py.
     "removed": {
-        "raw_scans/dtu_oxide_films/zno33nmannealed100c45min.0_00000.spm": "incomplete scan (stopped early)",
-        "raw_scans/dtu_oxide_films/zno33nmannealed100c45min.0_00001.spm": "incomplete scan (stopped early)",
-        "raw_scans/bcp_pe_b_peo/230602_M3M_PE-b-PEO_annealed.0_00005.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/230602_M3M_PE-b-PEO_annealed.0_00006.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240115_s4-annealed.0_00004.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-023C-large.0_00002.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-023C-large.0_00003.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-030C-large.0_00006.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-035C-large.0_00010.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-040C-large.0_00014.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-045C-large.0_00019.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-045C-large.0_00020.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-050C-large.0_00023.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-050C-large.0_00024.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-055C-large.0_00030.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-055C-small.0_00032.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-060C-large.0_00033.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-060C-large.0_00034.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-070C-large.0_00038.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-080C-large.0_00041.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-090C-large.0_00043.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-100C-large.0_00044.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-100C-large.0_00045.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-110C-large.0_00046.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240122_s4-120C-large.0_00049.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-020C-large.0_00093.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-023C-large.0_00050.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-023C-small.0_00053.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-035C-large.0_00081.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-040C-large.0_00077.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-060C-large.0_00065.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-060C-large.0_00068.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-070C-large.0_00063.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/bcp_pe_b_peo/240123_s4-080C-large.0_00061.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/prx_tio2/SPM2_MP_20210930_S001_X002_05000.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/prx_tio2/SPM2_MP_20210930_S001_X006_010000.0_10000.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
-        "raw_scans/ito_pyramids/ito_textured_1.gwy": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/dtu_oxide_films/zno33nmannealed100c45min.0_00000.spm": "incomplete scan (stopped early)",
+        "data/raw_scans/dtu_oxide_films/zno33nmannealed100c45min.0_00001.spm": "incomplete scan (stopped early)",
+        "data/raw_scans/bcp_pe_b_peo/230602_M3M_PE-b-PEO_annealed.0_00005.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/230602_M3M_PE-b-PEO_annealed.0_00006.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240115_s4-annealed.0_00004.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-023C-large.0_00002.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-023C-large.0_00003.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-030C-large.0_00006.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-035C-large.0_00010.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-040C-large.0_00014.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-045C-large.0_00019.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-045C-large.0_00020.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-050C-large.0_00023.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-050C-large.0_00024.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-055C-large.0_00030.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-055C-small.0_00032.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-060C-large.0_00033.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-060C-large.0_00034.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-070C-large.0_00038.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-080C-large.0_00041.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-090C-large.0_00043.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-100C-large.0_00044.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-100C-large.0_00045.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-110C-large.0_00046.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240122_s4-120C-large.0_00049.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-020C-large.0_00093.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-023C-large.0_00050.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-023C-small.0_00053.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-035C-large.0_00081.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-040C-large.0_00077.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-060C-large.0_00065.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-060C-large.0_00068.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-070C-large.0_00063.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/bcp_pe_b_peo/240123_s4-080C-large.0_00061.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/prx_tio2/SPM2_MP_20210930_S001_X002_05000.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/prx_tio2/SPM2_MP_20210930_S001_X006_010000.0_10000.spm": "visual check 2026-12-16: does not look like the challenge surfaces",
+        "data/raw_scans/ito_pyramids/ito_textured_1.gwy": "visual check 2026-12-16: does not look like the challenge surfaces",
     },
 
     # One entry per source folder: what it is and where it came from
     "sources": {
         "bcp_pe_b_peo": {
-            "folder": "raw_scans/bcp_pe_b_peo",
+            "folder": "data/raw_scans/bcp_pe_b_peo",
             "material": "PE-b-PEO block copolymer films",
             "reference": "A Pathway Toward Sub-10 nm Surface Nanostructures Utilizing "
                          "Block Copolymer Crystallization Control (raw data deposit)",
             "licence": "see original deposit",
         },
         "cardiff_diamond_ncd": {
-            "folder": "raw_scans/cardiff_diamond_ncd",
+            "folder": "data/raw_scans/cardiff_diamond_ncd",
             "material": "boron-doped nanocrystalline diamond films (faceted grains)",
             "reference": "Cardiff University data, figshare 27277563; doi:10.1016/j.cartre.2024.100353",
             "licence": "CC BY 4.0",
         },
         "dtu_oxide_films": {
-            "folder": "raw_scans/dtu_oxide_films",
+            "folder": "data/raw_scans/dtu_oxide_films",
             "material": "TiO2 and ZnO thin films, as-deposited and annealed",
             "reference": "DTU data, figshare 24573367 (light-induced hydrophilicity of metal-oxide thin films)",
             "licence": "CC BY 4.0",
         },
         "sheffield_mapbi3": {
-            "folder": "raw_scans/sheffield_mapbi3",
+            "folder": "data/raw_scans/sheffield_mapbi3",
             "material": "MAPbI3 perovskite films",
             "reference": "University of Sheffield ORDA, figshare 31890619",
             "licence": "CC BY 4.0",
         },
         "sheffield_perovskite_led": {
-            "folder": "raw_scans/sheffield_perovskite_led",
+            "folder": "data/raw_scans/sheffield_perovskite_led",
             "material": "BABr / CsPbBr3 perovskite films",
             "reference": "University of Sheffield ORDA, figshare 23946990",
             "licence": "CC BY 4.0",
         },
         "cardiff_diamond_aln": {
-            "folder": "raw_scans/cardiff_diamond_aln",
+            "folder": "data/raw_scans/cardiff_diamond_aln",
             "channel": "Height",            # older tapping-mode files: no 'Height Sensor'
             "material": "diamond seeding / early growth on AlN",
             "reference": "Cardiff University data, figshare 27052675 (thick adherent diamond films on AlN)",
             "licence": "CC BY 4.0",
         },
         "sheffield_ba2mapb2i7": {
-            "folder": "raw_scans/sheffield_ba2mapb2i7",
+            "folder": "data/raw_scans/sheffield_ba2mapb2i7",
             "material": "BA2MAPb2I7 Ruddlesden-Popper perovskite films (PC and SC)",
             "reference": "University of Sheffield ORDA, figshare 32923832",
             "licence": "CC BY 4.0",
         },
         "prx_tio2": {
-            "folder": "raw_scans/prx_tio2",
+            "folder": "data/raw_scans/prx_tio2",
             "material": "mixed-phase TiO2 photoelectrode",
             "reference": "PRX Energy 2025 KPFM data, Zenodo 15235592 (fig. 1a,b)",
             "licence": "CC BY 4.0",
         },
         "ito_pyramids": {
-            "folder": "raw_scans/ito_pyramids",
+            "folder": "data/raw_scans/ito_pyramids",
             "flip_sign": True,              # inverted pyramids (pits): flip to get raised facets
             "material": "textured ITO substrate, inverted pyramids (15 um scan)",
             "reference": "Zenodo 24483404 (Fig. 14); 24469017 is restricted, not downloaded",
             "licence": "CC BY 4.0",
         },
+        # Luna Wang's prepared 256x256 maps (team OneDrive). Each original also has
+        # cropped / flipped copies ('__augNN'), which must stay in the same split group
+        # as their original (not yet handled in split.py).
+        # Pixel size is not recorded, so scan size is unknown (NaN).
+        "luna_afmlevel": {
+            "folder": "data/raw_scans/luna_afmlevel",
+            "material": "afMLevel AFM maps (levelled)",
+            "reference": "Luna Wang, team OneDrive 'Waals epitaxy of 2D materials&afmlevel dataset'",
+            "licence": "unknown: ask Luna",
+        },
+        "luna_rajan2025_tise2": {
+            "folder": "data/raw_scans/luna_rajan2025_tise2",
+            "material": "TiSe2 / TiTe2 / Cr2Te3 2D-material films (Rajan 2025)",
+            "reference": "Luna Wang, team OneDrive 'Waals epitaxy of 2D materials&afmlevel dataset'",
+            "licence": "unknown: ask Luna",
+        },
     },
 }
+
+
+def load_npz(path, channel, flatten):
+    """
+    Load a prepared height map saved as .npz (array `channel`, already in nm).
+    Returns (image, info) like load_spm; the scan size is not stored, so it is NaN.
+    """
+    image = np.load(path)[channel].astype(float)
+    if flatten:
+        image = flatten_lines(image)
+    info = {"unit": "nm", "scan_size_nm": np.nan, "pixel_nm": np.nan}
+    return image, info
 
 
 def load_height(path, details, flatten):
     """
     Height map in nm of one raw file. The reader is chosen by the extension
-    (.spm Bruker, .ibw Asylum, .gwy Gwyddion), the channel by the source or file type.
+    (.spm Bruker, .ibw Asylum, .gwy Gwyddion, .npz prepared map), the channel
+    by the source or file type.
     """
     extension = os.path.splitext(path)[1]
     channel = details.get("channel", CONFIG["default_channels"][extension])
-    loaders = {".spm": load_spm, ".ibw": load_ibw, ".gwy": load_gwy}
+    loaders = {".spm": load_spm, ".ibw": load_ibw, ".gwy": load_gwy, ".npz": load_npz}
     height, info = loaders[extension](path, channel, flatten)
 
     # Pits become bumps: z -> -z (for sources marked flip_sign)
@@ -268,7 +298,8 @@ def scan_table(source=None):
     _images, manifest = load_real_dataset(source)
 
     # File type from the extension: .spm = Bruker NanoScope, .ibw = Asylum Research
-    file_types = {".spm": "Bruker .spm", ".ibw": "Asylum .ibw", ".gwy": "Gwyddion .gwy"}
+    file_types = {".spm": "Bruker .spm", ".ibw": "Asylum .ibw", ".gwy": "Gwyddion .gwy",
+                  ".npz": "prepared .npz"}
 
     lines = [
         "| # | id | file | type | material | pixels | scan size (um) | nm/px | height range (nm) |",
@@ -309,12 +340,18 @@ def browse_real_dataset(source=None, cmap="afmhot", width_px=450):
         lo, hi = np.percentile(height, [1, 99])
         size_um = entry["scan_size_nm"] / 1000
 
+        # Axes in um, or in pixels when the scan size is unknown (NaN, e.g. Luna's .npz maps)
+        if np.isnan(size_um):
+            extent, unit = [0, height.shape[1], height.shape[0], 0], "px"
+        else:
+            extent, unit = [0, size_um, size_um, 0], "um"
+
         fig, ax = plt.subplots(figsize=(6.5, 5.5))
         im = ax.imshow(height, cmap=cmap, vmin=lo, vmax=hi,
-                       extent=[0, size_um, size_um, 0], interpolation="nearest")
+                       extent=extent, interpolation="nearest")
         fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="height (nm)")
-        ax.set_xlabel("x (um)")
-        ax.set_ylabel("y (um)")
+        ax.set_xlabel(f"x ({unit})")
+        ax.set_ylabel(f"y ({unit})")
         ax.set_title(f"#{index} of {len(ids)}  {scan_id}\n"
                      f"{os.path.basename(entry['file'])}\n"
                      f"{entry['material']}\n"

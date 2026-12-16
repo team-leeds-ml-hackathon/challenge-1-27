@@ -43,10 +43,10 @@ CONFIG = {
     "seed": 0,                          # change to get a different (but fixed) split
     "val_fraction": 0.2,                # share of scans per source that go to validation
     "min_groups_for_val": 3,            # sources with fewer groups go all to training
-    "real_manifest": os.path.join(UNET_DIR, "training_data", "real_scans_manifest.json"),
+    "real_manifest": os.path.join(UNET_DIR, "data", "training_data", "real_scans_manifest.json"),
     "challenge_dataset": "topography",
-    "data_dir": os.path.join(UNET_DIR, "competition_data"),
-    "output_dir": os.path.join(UNET_DIR, "training_data"),
+    "data_dir": os.path.join(UNET_DIR, "data", "competition_data"),
+    "output_dir": os.path.join(UNET_DIR, "data", "training_data"),
 
     # Reserved holes in the challenge images. The small mask types are copied
     # whole (8%, 4%, 2%). The large ones would remove too many training pixels,
