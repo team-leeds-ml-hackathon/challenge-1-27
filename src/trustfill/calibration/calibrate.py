@@ -71,26 +71,40 @@ def make_samples(datasets: list[str], seed: int) -> list[Sample]:
     return all_samples
 
 
-def fit_scale_per_kind(
+def predict_samples(
     predictor: Callable[..., Prediction],
     samples: list[Sample],
     *,
     method_name: str,
-) -> tuple[dict[str, float], dict[str, int]]:
-    """Fit one std scale per mask kind. Returns (scale_per_kind, n_pixels_per_kind)."""
+) -> list[Prediction]:
+    """Run a predictor on every sample and return the checked predictions."""
 
-    sum_of_squares = {kind: 0.0 for kind in MASK_KINDS}
-    n_pixels = {kind: 0 for kind in MASK_KINDS}
-
+    predictions = []
     for sample in samples:
         prediction = predictor(sample.masked_image, sample.mask, info=sample.info)
-        mean, std = check_prediction(
+        prediction = check_prediction(
             prediction,
             sample.masked_image,
             sample.mask,
             method_name=method_name,
             image_id=f"{sample.info.image_id} ({sample.info.mask_kind} sample)",
         )
+        predictions.append(prediction)
+    return predictions
+
+
+def scales_from_predictions(
+    samples: list[Sample],
+    predictions: list[Prediction],
+) -> tuple[dict[str, float], dict[str, int]]:
+    """Fit one std scale per mask kind from predictions that were already made.
+
+    Returns (scale_per_kind, n_pixels_per_kind).
+    """
+
+    sum_of_squares = {kind: 0.0 for kind in MASK_KINDS}
+    n_pixels = {kind: 0 for kind in MASK_KINDS}
+    for sample, (mean, std) in zip(samples, predictions):
         compared = sample.eval_mask
         z = (sample.truth[compared] - mean[compared]) / std[compared]
         sum_of_squares[sample.info.mask_kind] += float(np.sum(z**2))
@@ -99,9 +113,21 @@ def fit_scale_per_kind(
     scale_per_kind = {}
     for kind in MASK_KINDS:
         if n_pixels[kind] == 0:
-            raise ValueError(f"{method_name}: no calibration samples for mask kind {kind!r}")
+            raise ValueError(f"no calibration samples for mask kind {kind!r}")
         scale_per_kind[kind] = float(np.sqrt(sum_of_squares[kind] / n_pixels[kind]))
     return scale_per_kind, n_pixels
+
+
+def fit_scale_per_kind(
+    predictor: Callable[..., Prediction],
+    samples: list[Sample],
+    *,
+    method_name: str,
+) -> tuple[dict[str, float], dict[str, int]]:
+    """Fit one std scale per mask kind. Returns (scale_per_kind, n_pixels_per_kind)."""
+
+    predictions = predict_samples(predictor, samples, method_name=method_name)
+    return scales_from_predictions(samples, predictions)
 
 
 def load_calibration_file(path: Path | None = None) -> dict[str, Any]:
