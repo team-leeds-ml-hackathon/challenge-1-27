@@ -4,7 +4,8 @@ utils.py: helpers the UNet code needs, so unet/ works on its own.
     from utils import load_all, load_manifest, load_array, biharmonic_fill
     show_challenge_panel()          # notebook: every hackathon image in one panel
 
-The loaders and biharmonic_fill are copies of the ones in ../methods.py, kept
+The loaders and biharmonic_fill are copies of the ones in ../src/trustfill/
+(biharmonic_fill: reconstruct/biharmonic.py), kept
 here so nothing in unet/ imports from outside the folder. If one is changed,
 change the other too, so training and the classical methods use the same fill.
 """
@@ -20,7 +21,7 @@ from skimage.restoration import inpaint
 # Folder holding the challenge files (<dataset>.npz, <dataset>_manifest.json),
 # found from this file's own location so it works from any working folder
 UNET_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(UNET_DIR, "competition_data")
+DATA_DIR = os.path.join(UNET_DIR, "data", "competition_data")
 
 
 # ---------------------------------------------------------------------------
@@ -73,12 +74,26 @@ def load_all(dataset, data_dir=DATA_DIR):
 
 
 # ---------------------------------------------------------------------------
-# Classical pre-fill (copied from methods.py)
+# Classical pre-fill (copied from src/trustfill/reconstruct/biharmonic.py)
 # ---------------------------------------------------------------------------
 
 def biharmonic_fill(image, mask):
-    """Fill the missing pixels (mask == True) by solving the biharmonic equation."""
-    return inpaint.inpaint_biharmonic(image, mask)
+    """
+    Fill the missing pixels (mask == True) by solving the biharmonic equation
+    (laplacian^2 z = 0 inside each gap, matching the known pixels at its edge).
+    Same steps as the shared reconstruct/biharmonic.py: each separate gap is
+    solved on its own, and the known pixels are returned exactly as they were.
+    """
+    if not mask.any():
+        return image.astype(float).copy()
+
+    # The solver ignores the values inside the gaps, but NaN there can upset
+    # the linear algebra, so set them to 0 first
+    work = image.astype(float).copy()
+    work[mask] = 0.0
+    filled = inpaint.inpaint_biharmonic(work, mask, split_into_regions=True)
+    filled[~mask] = image[~mask]
+    return filled
 
 
 # ---------------------------------------------------------------------------

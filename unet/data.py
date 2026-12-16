@@ -5,7 +5,7 @@ data.py: the main data script for the UNet. Loads every image it trains on.
     real, real_manifest, challenge = load_data()
 
 Two kinds of data:
-1. Real scans: every scan in training_data/real_scans.npz (the scans removed
+1. Real scans: every scan in data/training_data/real_scans.npz (the scans removed
    by hand in build_real_dataset.CONFIG["removed"] are already left out).
    Each is levelled with a first-order 2D polynomial (a plane), see level_plane.
 2. Challenge images (the hackathon test set): loaded exactly as downloaded and
