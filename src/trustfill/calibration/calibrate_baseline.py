@@ -32,6 +32,8 @@ from typing import Any
 
 import numpy as np
 
+from ..interface import ImageInfo, image_seed
+
 MIN_RESIDUAL_PIXELS = 128
 MAX_UNION_MISSING_FRACTION = 0.80
 MIN_OBSERVED_PIXELS = 4096
@@ -49,7 +51,7 @@ def _flip_candidates(mask: np.ndarray) -> tuple[np.ndarray, ...]:
 def build_self_supervised_samples(
     data: Mapping[str, Mapping[str, np.ndarray]],
     manifest: Mapping[str, Mapping[str, Any]],
-    reconstructor: Callable[[np.ndarray, np.ndarray], np.ndarray],
+    reconstructor: Callable[..., np.ndarray],
     *,
     rng: np.random.Generator,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -122,7 +124,15 @@ def build_self_supervised_samples(
                 skipped["degenerate_scale"] += 1
                 continue
 
-            mean = np.asarray(reconstructor(target_sample["masked"], best_union), dtype=np.float64)
+            info = ImageInfo(
+                dataset=str(manifest[target_id]["dataset"]),
+                image_id=target_id,
+                mask_kind=artificial_kind,
+                missing_fraction=float(best_union.mean()),
+                seed=image_seed(0, f"{target_id}+{artificial_kind}"),
+            )
+            mean = reconstructor(target_sample["masked"], best_union, info=info)
+            mean = np.asarray(mean, dtype=np.float64)
             if mean.shape != image.shape or not np.isfinite(mean).all():
                 raise ValueError(f"{target_id}: reconstructor returned an invalid mean image")
 

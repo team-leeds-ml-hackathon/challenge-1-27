@@ -7,7 +7,8 @@ repeat the same rules as comments, so you can work from the file you copied.
 
 ```text
 src/trustfill/
-├── __init__.py          registries: RECONSTRUCTORS and METHODS (UQ)
+├── __init__.py          registries: RECONSTRUCTORS, UQ_METHODS, JOINT_METHODS, TRAINED_METHODS
+├── interface.py         ImageInfo, Prediction, Sample: the types every method uses
 ├── data.py              load and check the masked datasets in data/
 ├── scoring.py           download data, official scoring, saving results
 ├── reconstruct/         reconstruction (inpainting) methods
@@ -20,6 +21,9 @@ src/trustfill/
 │   ├── disagreement.py
 │   ├── _common.py       shared input/output checks (not a method)
 │   └── template_uq.py
+├── joint/               methods that return mean and std together
+│   ├── template_joint.py
+│   └── template_trained.py   for methods that learn from data first
 ├── calibration/         offline baseline calibration
 │   ├── calibrate_baseline.py
 │   └── calibration_params.json
@@ -29,47 +33,77 @@ src/trustfill/
 
 ## Method interface
 
-Every method is a plain function in its own file.
+There are four kinds of method. Pick the one that fits and copy its template.
 
 ```python
-# reconstruct/<method_id>.py
-def reconstruct(masked_image, mask) -> mean: ...
+# reconstruct/<method_id>.py: fill the gaps
+def reconstruct(masked_image, mask, *, info) -> mean
 
-# uq/<method_id>.py
-def estimate_std(masked_image, mask, mean, *, mask_kind) -> std: ...
+# uq/<method_id>.py: say how uncertain a fill is
+def estimate_std(masked_image, mask, mean, *, info) -> std
+
+# joint/<method_id>.py: both at once (ensembles, Gaussian processes, ...)
+def predict(masked_image, mask, *, info) -> Prediction(mean, std)
+
+# joint/<method_id>.py: methods that learn from data (trained networks, ...)
+class MyMethod:
+    def fit(self, samples): ...                              # called once
+    def predict(self, masked_image, mask, *, info) -> Prediction(mean, std)
 ```
+
+Inputs:
 
 - `masked_image`: 2-D array in the original units (e.g. nm). Observed pixels
   are finite; missing pixels are NaN.
 - `mask`: 2-D boolean array. `True` = missing, `False` = observed.
-- `mean`: the full image returned by `reconstruct`. Missing pixels filled,
-  observed pixels unchanged, finite everywhere.
-- `mask_kind`: one of `scan_lines`, `random_lines`, `lakes`, `blobs`,
-  `dropped_pixels`, `cutoff`.
-- `std`: 2-D standard deviation map (not variance) in the same units. Finite,
-  greater than 0 at missing pixels and exactly 0 at observed pixels.
+- `mean` (UQ methods only): the full image returned by a reconstruction method.
+- `info`: an `ImageInfo` with `dataset`, `image_id`, `mask_kind` (one of
+  `scan_lines`, `random_lines`, `lakes`, `blobs`, `dropped_pixels`,
+  `cutoff`), `missing_fraction` and `seed`. Use `info.seed` for any
+  randomness (`np.random.default_rng(info.seed)`); it's fixed per image, so
+  results don't depend on the order images are processed in. Ignore `info` if
+  you don't need it.
+- `samples` (trained methods only): a list of `Sample`s, each with
+  `masked_image`, `mask`, `info` and usually `truth` and `eval_mask` (the true
+  values and where they can be compared). They can come from the challenge
+  images with extra pixels hidden on purpose, or from external images with
+  added masks. Never train on anything returned by the scoring server.
+
+Outputs:
+
+- `mean`: 2-D array, same shape and units, finite at every missing pixel.
+- `std`: 2-D standard deviation (not variance), same shape and units, finite
+  and greater than 0 at every missing pixel.
+- `Prediction(mean, std)`: a named pair; `mean, std = predict(...)` works.
+
+The pipeline puts the observed pixels back into `mean` and sets `std` to 0 at
+observed pixels, so you don't need to.
 
 Rules for all methods:
 
 - Don't modify the inputs in place.
 - Keep the shape and units. If your method normalises the image, undo it
   before returning.
-- Return a NumPy array, not a dictionary or wrapper object.
+- Heavy libraries (torch etc.) are imported inside the method, not at the top
+  of the file, and must still run on a CPU.
 
 `tests/test_methods.py` runs every registered method on small synthetic images
 and checks these rules. Run it with `pytest`.
 
 ## Adding a method
 
-1. Copy `reconstruct/template_reconstruct.py` or `uq/template_uq.py` to a new
-   file in the same folder, named after your method (e.g. `uq/my_method.py`).
+1. Copy the template for your kind of method to a new file in the same folder,
+   named after your method (e.g. `uq/my_method.py`).
 2. Fill in the function body.
 3. Register it in `__init__.py` with one import and one dictionary entry:
 
    ```python
    from .uq.my_method import estimate_std as my_method_std
-   METHODS["my_method"] = my_method_std
+   UQ_METHODS["my_method"] = my_method_std
    ```
+
+   Use `RECONSTRUCTORS`, `UQ_METHODS`, `JOINT_METHODS` or `TRAINED_METHODS`
+   (register the class itself for trained methods).
 
 4. Run `pytest`, then select the method ID in the notebook
    (`RECONSTRUCTION_METHOD`, or `SELECTED_UQ_METHODS` / `SUBMIT_UQ_METHODS`).
