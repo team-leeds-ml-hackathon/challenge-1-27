@@ -138,6 +138,38 @@
       ],
       "seed": 0,
       "generated_at": "2026-12-16T00:25:13+00:00"
+    },
+    "gp": {
+      "scale_per_kind": {
+        "scan_lines": 1.4582706794053923,
+        "random_lines": 1.1894219935251773,
+        "lakes": 1.0980554205332844,
+        "blobs": 1.1484255946475959,
+        "dropped_pixels": 1.0765536093153054,
+        "cutoff": 1.2803568231064788
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-16T15:10:37+00:00"
     }
   }
 }
