@@ -5,6 +5,7 @@ gives each one a name (its "method ID"). See src/trustfill/README.md.
 """
 
 from .joint.gp import predict as gp_predict
+from .ml.ufrin import predict as ufrin_predict
 from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
 from .uq.baseline import estimate_std as baseline_std
 from .uq.disagreement import estimate_std as disagreement_std
@@ -28,6 +29,15 @@ UQ_METHODS = {
 # Joint methods: predict(masked_image, mask, *, info) -> Prediction(mean, std)
 JOINT_METHODS = {
     "gp": gp_predict,
+}
+
+# ML methods: models trained beforehand, outside the pipeline.
+# predict(masked_image, mask, *, info) -> Prediction(mean, std), like joint methods.
+# Their weights are not in git; each file's is_available() says whether they
+# are on this machine. They apply their own std scaling, so the team
+# calibration leaves them alone.
+ML_METHODS = {
+    "ufrin": ufrin_predict,
 }
 
 # Trained methods: classes with fit(samples) and predict(masked_image, mask, *, info).
