@@ -24,6 +24,7 @@ src/trustfill/
 │   ├── _common.py       shared input/output checks (not a method)
 │   └── template_uq.py
 ├── joint/               methods that return mean and std together
+│   ├── gp.py            Gaussian process (slow: about 10 s per image)
 │   ├── template_joint.py
 │   └── template_trained.py   for methods that learn from data first
 ├── calibration/         offline calibration: one std scale per mask kind
@@ -152,7 +153,9 @@ predictor = calibrated(pair(reconstruct, UQ_METHODS["distance"]), scale_per_kind
    (register the class itself for trained methods).
 
 4. Run `pytest`, then select the method ID in the notebook
-   (`RECONSTRUCTION_METHOD`, or `SELECTED_UQ_METHODS` / `SUBMIT_UQ_METHODS`).
+   (`RECONSTRUCTION_METHOD`, `SELECTED_UQ_METHODS` or `SELECTED_JOINT_METHODS`,
+   and `SUBMIT_METHODS` to send it for scoring). Trained methods can't be
+   selected in the notebook yet.
 
 Don't register the template files themselves. After adding a UQ or joint
 method, calibrate it (see below).
@@ -197,6 +200,8 @@ the datasets in `data/`; it stops if one is missing):
 ```text
 python -m trustfill.calibration.calibrate                        # all registered UQ and joint methods
 python -m trustfill.calibration.calibrate --uq distance --joint  # just one
+python -m trustfill.calibration.calibrate --joint               # all UQ methods, skip the GP
+python -m trustfill.calibration.calibrate --uq --joint gp        # just the GP (about 70 minutes)
 ```
 
 Trained methods aren't calibrated by this script yet, because they need to be
