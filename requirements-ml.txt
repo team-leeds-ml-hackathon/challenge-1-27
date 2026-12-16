@@ -1,0 +1,5 @@
+# Extra libraries for ML methods (U-Net, Deep Image Prior, ...).
+# Run from the repository root after requirements.txt:
+#   pip install -r requirements-ml.txt
+# The pinned versions are in pyproject.toml under [project.optional-dependencies] ml.
+-e .[ml]
