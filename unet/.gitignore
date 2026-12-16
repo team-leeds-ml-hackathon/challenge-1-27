@@ -8,3 +8,6 @@ competition_data/
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store
+
+# Personal Claude Code instructions: local only
+CLAUDE.md
