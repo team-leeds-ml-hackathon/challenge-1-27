@@ -6,11 +6,12 @@ only checks that methods return sensible arrays, not that they are accurate.
 
 import numpy as np
 
-from trustfill import RECONSTRUCTORS, UQ_METHODS
-from trustfill.interface import make_infos
+from trustfill import JOINT_METHODS, RECONSTRUCTORS, TRAINED_METHODS, UQ_METHODS
+from trustfill.calibration.samples import make_self_supervised_samples
+from trustfill.interface import Prediction, Sample, make_infos
 from trustfill.pipeline import pair, run_method
 
-SIZE = 64
+SIZE = 128  # big enough for calibration samples, which need 4096 visible pixels
 
 
 def make_image():
@@ -60,7 +61,7 @@ def make_dataset():
     for mask_kind, mask in make_masks().items():
         image_id = f"synthetic_{mask_kind}"
         data[image_id] = {"masked": np.where(mask, np.nan, image), "mask": mask}
-        manifest[image_id] = {"mask_kind": mask_kind, "missing_fraction": float(mask.mean())}
+        manifest[image_id] = {"dataset": "synthetic", "mask_kind": mask_kind, "missing_fraction": float(mask.mean())}
     return image, data, manifest
 
 
@@ -92,3 +93,64 @@ def test_every_reconstruction_and_uq_pair_keeps_the_output_contract():
             predictor = pair(reconstruct, estimate_std)
             predictions = run_method(predictor, data, infos, method_name=label)
             check_contract(predictions, image, data, label)
+
+
+def training_samples(image, data, manifest):
+    """Samples for trained methods: the synthetic images with their true values."""
+    infos = make_infos("synthetic", manifest)
+    return [
+        Sample(masked_image=d["masked"], mask=d["mask"], info=infos[i], truth=image, eval_mask=d["mask"])
+        for i, d in data.items()
+    ]
+
+
+def check_joint_method(predict, name):
+    image, data, manifest = make_dataset()
+    predictions = run_method(predict, data, make_infos("synthetic", manifest), method_name=name)
+    check_contract(predictions, image, data, name)
+
+
+def check_trained_method(method_class, name):
+    image, data, manifest = make_dataset()
+    model = method_class()  # the pipeline creates trained methods with no arguments
+    model.fit(training_samples(image, data, manifest))
+    predictions = run_method(model.predict, data, make_infos("synthetic", manifest), method_name=name)
+    check_contract(predictions, image, data, name)
+
+
+def test_every_joint_and_trained_method_keeps_the_output_contract():
+    for name, predict in JOINT_METHODS.items():
+        check_joint_method(predict, name)
+    for name, method_class in TRAINED_METHODS.items():
+        check_trained_method(method_class, name)
+
+
+def test_the_checks_work_for_a_dummy_joint_and_trained_method():
+    # The registries may be empty, so prove the checks above with tiny dummies
+    # written the way the templates describe.
+    def dummy_predict(masked_image, mask, *, info):
+        mean = np.where(mask, np.nanmean(masked_image), masked_image)
+        return Prediction(mean=mean, std=np.ones(mask.shape))
+
+    class DummyTrained:
+        def fit(self, samples):
+            self.fill_value = float(np.mean([np.nanmean(s.masked_image) for s in samples]))
+
+        def predict(self, masked_image, mask, *, info):
+            return Prediction(mean=np.full(mask.shape, self.fill_value), std=np.ones(mask.shape))
+
+    check_joint_method(dummy_predict, "dummy_joint")
+    check_trained_method(DummyTrained, "dummy_trained")
+
+
+def test_calibration_samples_hide_the_values_to_predict():
+    # Guards against leaking the answer: a method must see NaN at every pixel
+    # it is scored on, and at the image's own missing pixels.
+    image, data, manifest = make_dataset()
+    samples, _ = make_self_supervised_samples(data, manifest, rng=np.random.default_rng(0), seed=0)
+    assert samples, "no calibration samples were made"
+    for sample in samples:
+        assert np.isnan(sample.masked_image[sample.mask]).all()
+        assert np.isfinite(sample.masked_image[~sample.mask]).all()
+        assert sample.eval_mask.any() and not (sample.eval_mask & ~sample.mask).any()
+        assert np.isfinite(sample.truth[sample.eval_mask]).all()
