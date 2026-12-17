@@ -1,7 +1,8 @@
-# Residual-learning UNet
+# UNet implementations
 
 Uncertainty-aware inpainting of the AFM topography images with a UNet that
-corrects a classical fill, rather than generating the image from scratch.
+corrects a classical fill (residual), or predicts the image directly (direct,
+for comparison: `compare_unets.ipynb`).
 
 ## The idea
 
@@ -111,6 +112,7 @@ Model names: `residual_learning_unet_crps` / `_avg` and `direct_unet_crps` / `_a
 | `metrics.py`, `revalidate_unet_avg.py` | the 9 metrics and the re-validation |
 | `unet_runner.py`, `residual_learning_unet_*.py`, `direct_unet_*.py` | prediction for the pipeline |
 | `pipeline.ipynb` | the whole pipeline, step by step |
+| `compare_unets.ipynb` | residual vs direct, then the winner vs the final model (server cell off by default) |
 
 ## Datasets used
 

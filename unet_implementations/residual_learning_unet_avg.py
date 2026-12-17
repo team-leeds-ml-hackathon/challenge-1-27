@@ -16,7 +16,7 @@ calibration.json with the std scale k). The steps are in unet_runner.py.
 from unet_runner import predict_with
 
 CONFIG = {
-    "model_dir": "models/residual_learning_unet_avg",   # model.pt + calibration.json, inside residual_learning/
+    "model_dir": "models/residual_learning_unet_avg",   # model.pt + calibration.json, inside unet_implementations/
 }
 
 
