@@ -27,6 +27,9 @@ from ..interface import MASK_KINDS
 from ..scoring import OFFICIAL_METRICS
 
 GROUPS = [*MASK_KINDS, "overall"]
+# The challenge's three kinds of metric (supplied_materials/Introduction.md).
+METRIC_GROUPS = {"Accuracy": ["nrmse", "nmae", "psnr"], "Structure": ["ssim", "pearson"],
+                 "Uncertainty": ["crps", "calib_error", "coverage_90", "unc_err_corr"]}
 ERROR_FLOOR = {"coverage_90": 0.01, "calib_error": 0.01}
 
 # How to read each raw metric, for plot titles.
@@ -171,6 +174,88 @@ def best_by_group(scores: pd.DataFrame, dataset: str, ratios: pd.DataFrame | Non
             cells["best 9-metric score"] = f"{group_scores.loc[best, 'model']} ({group_scores.loc[best, 'score']:.3f})"
         table[group] = cells
     return pd.DataFrame(table).T
+
+
+def mean_ranks(scores: pd.DataFrame, dataset: str) -> pd.DataFrame:
+    """Each model's mean rank over the 9 metrics, in every mask group (models as rows).
+
+    Within one group the models are ranked on each metric (1 = best, using the
+    metric's error, so lower/higher/closest-to-0.90 all point the same way;
+    ties share the better rank), then the 9 ranks are averaged: every metric
+    counts the same and no reference model is involved. A metric the server
+    left undefined is left out of that model's mean.
+    """
+
+    rows = scores[scores["dataset"] == dataset]
+    errors = metric_errors(rows)
+    ranks = errors.groupby("group")[OFFICIAL_METRICS].rank(method="min")
+    table = pd.DataFrame({"model": rows["model"], "group": rows["group"],
+                          "mean rank": ranks.mean(axis=1, skipna=True)})
+    table = table.pivot(index="model", columns="group", values="mean rank")
+    return table.reindex(columns=[group for group in GROUPS if group in table.columns])
+
+
+def winners_by_group(scores: pd.DataFrame, dataset: str) -> pd.DataFrame:
+    """The winner of every mask kind (lowest mean rank over the 9 metrics) with its server values.
+
+    One row per mask kind ("overall" left out): "winner", "mean rank" and the
+    winner's raw value of each of the 9 metrics, as the server returned it.
+    """
+
+    ranks = mean_ranks(scores, dataset).drop(columns="overall", errors="ignore")
+    rows = scores[scores["dataset"] == dataset].set_index(["group", "model"])
+    table = {}
+    for group in ranks.columns:
+        winner = ranks[group].idxmin()
+        table[group] = {"winner": winner, "mean rank": ranks.loc[winner, group],
+                        **rows.loc[(group, winner), OFFICIAL_METRICS].to_dict()}
+    return pd.DataFrame(table).T
+
+
+def winners_by_metric(scores: pd.DataFrame, dataset: str) -> pd.Series:
+    """One different winner for each of the 9 metrics, from the overall server values.
+
+    Overall is the server's mean over the mask kinds. The metrics are taken in
+    the server's order; each goes to the model with the best overall value
+    that hasn't already won an earlier metric, so the 9 winners are 9
+    different models (repeats only if there are fewer models than metrics).
+    coverage_90 and calib_error are compared without the 0.01 floor, so a
+    near-tie goes to the model that is really closest; an exact tie goes to
+    the model listed first.
+    """
+
+    overall = scores[(scores["dataset"] == dataset) & (scores["group"] == "overall")]
+    errors = metric_errors(overall).set_index("model")[OFFICIAL_METRICS]
+    raw = overall.set_index("model")
+    errors["coverage_90"] = (raw["coverage_90"] - 0.90).abs()
+    errors["calib_error"] = raw["calib_error"]
+    winners: dict[str, str] = {}
+    for metric in OFFICIAL_METRICS:
+        ranked = errors[metric].dropna().sort_values(kind="stable").index
+        not_yet_chosen = [model for model in ranked if model not in winners.values()]
+        winners[metric] = (not_yet_chosen or list(ranked))[0]
+    return pd.Series(winners, name="winner")
+
+
+def normalised_group_errors(scores: pd.DataFrame, dataset: str) -> pd.DataFrame:
+    """Each model's mean normalised error per metric group (Accuracy, Structure, Uncertainty).
+
+    Within each mask group (and overall), every metric is turned into an error
+    (0 = perfect) and rescaled over all models: 0 = the best model on that
+    metric, 1 = the worst. The metric group's value is the mean of its
+    metrics. Returns one row per model and mask group, one column per metric
+    group; lower is better.
+    """
+
+    rows = scores[scores["dataset"] == dataset]
+    errors = metric_errors(rows)
+    by_group = errors.groupby("group")[OFFICIAL_METRICS]
+    low, high = by_group.transform("min"), by_group.transform("max")
+    scaled = (errors[OFFICIAL_METRICS] - low) / (high - low).replace(0, np.nan)
+    table = rows[["model", "group"]].copy()
+    for name, metrics in METRIC_GROUPS.items():
+        table[name] = scaled[metrics].mean(axis=1, skipna=True)
+    return table
 
 
 def local_vs_server(scores: pd.DataFrame, local: pd.DataFrame, dataset: str) -> pd.DataFrame:
