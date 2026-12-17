@@ -15,6 +15,10 @@ from .ml.residual_learning_unet_extra_data import predict as residual_learning_u
 from .ml.residual_learning_unet_extra_data_avg import predict as residual_learning_unet_extra_data_avg_predict
 from .ml.ufrin import predict as ufrin_predict
 from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
+from .reconstruct.harmonic import reconstruct as harmonic_reconstruct
+from .reconstruct.kriging import reconstruct as kriging_reconstruct
+from .reconstruct.telea import reconstruct as telea_reconstruct
+from .reconstruct.telea import reconstruct_ns as navier_stokes_reconstruct
 from .uq.baseline import estimate_std as baseline_std
 from .uq.disagreement import estimate_std as disagreement_std
 from .uq.distance import estimate_std as distance_std
@@ -23,6 +27,10 @@ from .uq.roughness import estimate_std as roughness_std
 # Reconstruction methods: reconstruct(masked_image, mask, *, info) -> mean
 RECONSTRUCTORS = {
     "biharmonic": biharmonic_reconstruct,
+    "harmonic": harmonic_reconstruct,
+    "kriging": kriging_reconstruct,
+    "telea": telea_reconstruct,
+    "navier_stokes": navier_stokes_reconstruct,
 }
 
 # Uncertainty methods: estimate_std(masked_image, mask, mean, *, info) -> std
