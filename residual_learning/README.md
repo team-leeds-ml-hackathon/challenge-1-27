@@ -45,7 +45,8 @@ epochs, so it can be re-validated on all 9 metrics without retraining.
    crop (large scans give a different area each time), scaled to 0-1, a
    random mask of one of the 6 challenge mask types (`masks.py`), then the
    biharmonic pre-fill.
-5. **The UNet** (`unet_model.py`, adapted from my dissertation): pre-fill +
+5. **The UNet** (`unet_model.py`, adapted from my dissertation,
+   [LAFM-UNet](https://github.com/Luke-R-Thomas/LAFM-UNet)): pre-fill +
    mask in, mean + std out. Trained for 75 epochs with the CRPS loss
    (`run_unet_training.py`).
 6. **Validation**: the 24 validation scans × 6 mask types (144 fixed
