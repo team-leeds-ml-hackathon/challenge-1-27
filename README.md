@@ -48,6 +48,10 @@ How methods work, how to add one, and how calibration works:
 
 ## Notebook and data
 
+- To compare finished models on all 9 server metrics (overall, per mask kind and
+  as one score), open [`notebooks/03_model_analysis.ipynb`](notebooks/03_model_analysis.ipynb)
+  and list them in `MODELS`. For slow models run the same loop as a script:
+  `python -m trustfill.analysis.runner --models biharmonic+baseline --all-ml`.
 - Open [`notebooks/01_dev_pipeline.ipynb`](notebooks/01_dev_pipeline.ipynb).
 - Choose methods in Section 01: `SELECTED_UQ_METHODS` (each paired with
   `RECONSTRUCTION_METHOD`), `SELECTED_JOINT_METHODS` (e.g. `["gp"]`), and
