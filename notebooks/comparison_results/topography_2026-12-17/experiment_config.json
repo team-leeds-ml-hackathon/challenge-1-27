@@ -76,5 +76,5 @@
     "topography/kriging+disagreement": 160.0
   },
   "failed": {},
-  "source": "converted by experiments/daniel/convert_overnight_runs.py from overnight_20261217_135142, overnight_20261217_142418"
+  "source": "converted from overnight_20261217_135142, overnight_20261217_142418"
 }

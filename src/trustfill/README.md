@@ -274,7 +274,7 @@ runs and times the models without the server.
 The comparison score turns each of the 9 metrics into an error (0 = perfect),
 divides it by a reference model's error on the same dataset and mask kind, and
 averages the 9 ratios (1.0 = as good as the reference, lower is better), as
-in `residual_learning/metrics.py`. Use it to compare methods, never to tune them.
+in `unet_implementations/metrics.py`. Use it to compare methods, never to tune them.
 
 ## Local self-supervised score
 

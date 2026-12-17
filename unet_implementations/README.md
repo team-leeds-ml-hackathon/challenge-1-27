@@ -86,8 +86,7 @@ in git) and `calibration.json` (k and how it was chosen).
 ## Two retrained variants (Daniel)
 
 Luke's recipe (residual, chosen on CRPS), changed in one thing each, trained on
-a laptop GPU with `experiments/daniel/train_queue.py`. Validation is the same 23
-real scans × 6 mask types:
+a laptop GPU. Validation is the same 23 real scans × 6 mask types:
 
 | Model | Change | k | Validation CRPS | Coverage at 90% |
 |---|---|---|---|---|
@@ -99,12 +98,11 @@ real scans × 6 mask types:
 | `residual_learning_unet_synthetic_data_avg` | as `_synthetic_data`, k chosen on the 9-metric average | 1.19 | 0.0240 | 0.90 |
 
 The extra scans are openly licensed (sources in
-`residual_learning_unet_extra_data.py`) and are downloaded by
-`experiments/daniel/add_extra_scans.py`; they are not in git. A re-run of
+`residual_learning_unet_extra_data.py`) and are not in git. A re-run of
 Luke's recipe on the same machine gave 0.0241, so these gains are small.
 
-The synthetic images (added by `experiments/daniel/add_fake_scans.py`, not in git) imitate
-the Cardiff diamond scans; 26 of the 100 were left out because they carry validation-scan names.
+The synthetic images (not in git) imitate the Cardiff diamond scans; 26 of the
+100 were left out because they carry validation-scan names.
 
 The `_avg` versions were made like Luke's `residual_learning_unet_avg`, with
 `revalidate_unet_avg.py` (no retraining). The re-validation picked the same epoch

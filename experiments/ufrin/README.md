@@ -10,7 +10,64 @@ The training data are external AFM height maps (afMLevel and Rajan2025-TiSe2).
 The `afm_height` and `topography` challenge images are used for self-supervised
 evaluation, not phase-1 training.
 
-### Training data sources and licences
+## How U-FRIN works
+
+![U-FRIN architecture](figures/ufrin_architecture.png)
+
+*Figure: the U-FRIN architecture. The network receives the masked image, the
+binary mask, a coarse fill and a one-hot mask-kind vector; it predicts a residual
+over the coarse fill and a per-pixel log-variance, then restores the observed
+pixels.*
+
+U-FRIN fills a masked image and estimates the uncertainty of the fill **with the
+same network**. It is a residual U-Net with a Fourier path:
+
+1. **Input.** The observed image is normalised from its visible pixels. The
+   network receives nine channels: the observed image (holes zeroed), the binary
+   mask, a coarse pre-fill (if `use_prefill` is on), and a one-hot vector for the
+   six challenge mask kinds (if `use_kind` is on). Mask-kind conditioning tells
+   the network which gap geometry it is filling without changing the pipeline.
+2. **Coarse pre-fill.** A cheap pre-fill gives the network a smooth starting
+   point. The observed image and known-pixel mask are average-pooled by 4×4,
+   divided as a normalised convolution, filled with the global mean where no
+   known pixel falls in a pooled cell, Gaussian-smoothed at low resolution,
+   bilinearly upsampled, and finally restored at every observed pixel. The
+   network therefore predicts a **correction** to a sensible surface rather than
+   the whole image from scratch.
+3. **Encoder–decoder.** Four resolution levels (256, 128, 64, 32) use local
+   residual blocks and spectral residual blocks. Local blocks keep sharp edges
+   and fine texture. The spectral blocks contain a Fast Fourier Convolution
+   (FFC): channels are split 50/50 into a local 3×3 convolution and a global
+   branch that goes through an `rFFT2`, separates real and imaginary parts,
+   applies a 1×1 convolution, and returns with an `irFFT2`. The two branches are
+   fused with a 1×1 convolution. The global path lets information cross the
+   whole image, which is useful for periodic surfaces, while the local path
+   handles boundaries and local structure.
+4. **Mean and uncertainty.** Two 1×1 heads share the decoder. The mean head
+   predicts a residual `r`; the final mean is `coarse_fill + r`, followed by
+   restoring the observed pixels exactly. The log-variance head predicts
+   `log σ²`, clamped to `[-8, 6]`; the standard deviation is `exp(0.5 * log σ²)`.
+   Both outputs are returned in the image's own units.
+5. **Training objective.** Only missing pixels are scored. The loss is a masked
+   Gaussian beta-NLL plus a Charbonnier pixel term:
+   `masked_beta_nll(beta=0.5) + 0.1 * Charbonnier`. Beta-NLL weights the
+   likelihood by a detached power of the predicted variance, which stops the
+   variance head from collapsing on easy pixels; the Charbonnier term keeps the
+   mean stable while the uncertainty is being learned.
+6. **Training and target data.** The model is trained on external AFM height
+   maps only (afMLevel and Rajan2025-TiSe2). The validation split is also
+   external and is grouped by acquisition, not by crop. The challenge images
+   are never used to fit this phase. They are used afterwards for
+   self-supervised evaluation and for fitting the per-mask-kind std scales in
+   `target_calibration.json`; the hidden test values are never used.
+
+The released checkpoint is exposed as the ML method `ufrin` by
+[`src/trustfill/ml/ufrin.py`](../../src/trustfill/ml/ufrin.py). That wrapper
+loads `results/ufrin/cpu_seed0/` by default and applies the saved target-domain
+calibration. The rest of this file covers the training data, Aire workflow,
+metrics and analysis scripts.
+
+## Training data sources and licences
 
 - **afMLevel**: [afMLevel dataset](https://huggingface.co/datasets/Heath-AFM-Lab/afMLevel-data)
   (training/levelled split), [code](https://github.com/mayatek1/afMLevel),
@@ -213,8 +270,8 @@ is made on parent acquisition groups, never on files, and near-identical groups
 are merged. All augmentations inherit their parent's group. The validation
 groups are the merged Rajan `Fig1 1c`/`Fig2 2a` panels and the afMLevel
 1042-1048 run; the split is written to `split.json`. Validation uses only base
-maps. The full split and calibration protocol are in the design document and
-the unit tests.
+maps. The split is written to `split.json`; the split and calibration rules are
+exercised by the unit tests.
 
 ## U-FRIN Hard-mask FT
 
@@ -248,8 +305,37 @@ remains untouched. After selection, target self-supervised metrics and fresh
 per-kind calibration scales are written to the fine-tune directory. The
 target official test is not used to choose a checkpoint.
 
-The fine-tune was rejected: no candidate beat the original checkpoint. The
-record is in `notes/2026-12-16-ufrin-hardmask-ft-negative.md`.
+### Result: rejected
+
+No fine-tuned checkpoint beat the original. Epoch 0 (the original checkpoint)
+stayed the best; the best fine-tuned candidate was epoch 14, about 0.7 % worse
+on `J_hard`. The other-four NRMSE, overall NRMSE and CRPS were also worse, so
+the predeclared adoption criteria were not met.
+
+| epoch | J_hard | cutoff NRMSE | lakes NRMSE | other-four NRMSE | overall NRMSE | CRPS |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 (original) | 0.12753 | 0.14462 | 0.11044 | 0.04899 | 0.07517 | 0.04009 |
+| 2 | 0.12850 | 0.14458 | 0.11241 | 0.04974 | 0.07599 | 0.04086 |
+| 14 | 0.12841 | 0.14495 | 0.11188 | 0.05025 | 0.07630 | 0.04076 |
+| 20 | 0.12871 | 0.14495 | 0.11248 | 0.05103 | 0.07692 | 0.04114 |
+
+Because the selected checkpoint is the original, the target self-supervised
+two-fold metrics are identical to the baseline: `J_hard` 0.09728, overall NRMSE
+0.05532, CRPS 0.03010 and `coverage_90` 0.9165.
+
+**Decision:** rejected. Keep the original `results/ufrin/cpu_seed0/best.pt` and
+do not submit the fine-tuned checkpoint; the official U-FRIN hidden-test result
+therefore remains the original result.
+
+**Conclusion:** under the current data, architecture, loss and fine-tune
+configuration, increasing the sampling frequency of difficult masks and
+lowering the learning rate is not enough to improve the mean reconstruction on
+cutoff and lakes. A second attempt should change the data, model input, loss or
+architecture, not simply resample difficult masks again.
+
+The full local report and candidate metrics are in
+`results/ufrin/hardmask_ft_seed0/experiment_report.md` and
+`results/ufrin/hardmask_ft_seed0/candidate_metrics.csv` (ignored by Git).
 
 ## Directional cutoff benchmark
 

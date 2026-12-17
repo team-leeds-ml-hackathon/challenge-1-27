@@ -11,7 +11,7 @@ that folder's ``predict`` to the pipeline. In short, for each image:
    factor k fitted on validation scans (calibration.json).
 
 The same as residual_learning_unet_crps but trained for 150 epochs instead
-of 75 (run daniel_B_150_epochs, experiments/daniel/train_queue.py).
+of 75 (run daniel_B_150_epochs).
 
 It was trained with Gaussian CRPS / data range as the loss, and the saved
 model is the epoch with the best validation CRPS. Its std is already
