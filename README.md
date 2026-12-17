@@ -307,6 +307,16 @@ tables.
 | `direct_unet_crps` | Direct U-Net (mean predicted directly), chosen on CRPS |
 | `direct_unet_avg` | Direct U-Net, chosen on the nine-metric average |
 
+**U-FRIN's current status.** In the saved topography comparison, U-FRIN has the
+best `unc_err_corr` and second-best `calib_error`, but it is the weakest learned
+model on every accuracy metric and on CRPS. Its error is concentrated in cutoff
+and lake gaps. A major caveat is that U-FRIN is trained only on external AFM
+data, while the residual U-Nets also train on the 51 challenge topography
+images; this is not a like-for-like comparison. The full failure analysis and
+next steps are in [`experiments/ufrin/README.md`](experiments/ufrin/README.md#results-limitations-and-next-steps).
+Until the mean improves, U-FRIN is retained as an experimental and
+uncertainty-analysis method rather than the primary fill.
+
 The two direct U-Nets are comparison models and are registered in the pipeline.
 The Hugging Face repository currently holds the eight residual U-Net
 checkpoints and U-FRIN; the direct models' weights are not on the hub, so train
