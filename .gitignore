@@ -282,3 +282,8 @@ error_maps/
 # Windows / OneDrive folder settings and Office lock files
 desktop.ini
 ~$*
+
+
+#  Project data and results files
+
+data_synth/
