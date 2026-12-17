@@ -2,10 +2,10 @@
 residual_learning_unet_synthetic_data.py: the residual UNet trained with 74 synthetic AFM
 images made by Priyanga Gnanasekar (training only), otherwise Luke's recipe (75 epochs,
 chosen on CRPS), as a joint method for the team pipeline (training run
-daniel_E_fake_data, experiments/daniel/train_queue.py).
+daniel_E_fake_data).
 
-The synthetic images (256 x 256, 8-bit grey levels; added by experiments/daniel/add_fake_scans.py,
-not in git) imitate the Cardiff boron-doped diamond scans: faceted grains and fine granular
+The synthetic images (256 x 256, 8-bit grey levels; not in git) imitate the Cardiff
+boron-doped diamond scans: faceted grains and fine granular
 texture. 26 of her 100 images were left out because they carry the names of validation scans.
 The validation scans are the same 23 real scans as the other UNets.
 

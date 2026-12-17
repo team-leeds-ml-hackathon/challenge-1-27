@@ -1,7 +1,7 @@
 """
 residual_learning_unet_150ep.py: the residual UNet trained for 150 epochs instead of 75,
 otherwise Luke's recipe (same data, chosen on CRPS), as a joint method for the
-team pipeline (training run daniel_B_150_epochs, experiments/daniel/train_queue.py).
+team pipeline (training run daniel_B_150_epochs).
 
 Like the Gaussian process (src/trustfill/joint/gp.py), it fills in ONE image
 and returns one mean array and one std array, in the image's own units:

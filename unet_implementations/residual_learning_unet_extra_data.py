@@ -2,9 +2,9 @@
 residual_learning_unet_extra_data.py: the residual UNet trained with 71 extra openly
 licensed thin-film AFM scans (training only), otherwise Luke's recipe (75 epochs,
 chosen on CRPS), as a joint method for the team pipeline (training run
-daniel_C_extra_data, experiments/daniel/train_queue.py).
+daniel_C_extra_data).
 
-The extra scans (downloaded by experiments/daniel/add_extra_scans.py, not in git):
+The extra scans (not in git):
 - figshare 11353655, CsPbBr3 films (CC0)
 - Zenodo 23348710, La-doped BaSnO3 films (CC BY 4.0)
 - Zenodo 4641090, latex films (CC0)

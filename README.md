@@ -157,8 +157,7 @@ non-positive uncertainty.
 ├── src/trustfill/          shared Python package: interfaces, pipeline, methods,
 │                           calibration, scoring and analysis
 ├── notebooks/              shared notebooks (01–04) and saved comparison scores
-├── experiments/            individual experiments; ufrin/ has the full U-FRIN
-│                           training and analysis code
+├── experiments/            U-FRIN and space for future individual experiments
 ├── unet_implementations/   U-Net data pipeline, training, inference wrappers,
 │                           calibration and comparison notebooks
 ├── supplied_materials/     organisers' challenge files — do not edit
@@ -213,16 +212,17 @@ predicts the image directly and is kept for comparison.
 | [`unet_implementations/pipeline.ipynb`](unet_implementations/pipeline.ipynb) | The whole U-Net pipeline, step by step, with plots |
 | [`unet_implementations/compare_unets.ipynb`](unet_implementations/compare_unets.ipynb) | Residual vs direct comparison on the validation scans |
 
-### `experiments/` — personal and exploratory work
+### `experiments/` — U-FRIN and future experiments
 
 | Path | What it does |
 |---|---|
 | [`experiments/ufrin/`](experiments/ufrin/) | U-FRIN: Fourier residual model, losses, training, prediction, evaluation, reliability analysis and Aire runbook |
-| [`experiments/daniel/convert_overnight_runs.py`](experiments/daniel/convert_overnight_runs.py) | Converts the overnight comparison runs into the `runner.py` format |
 
 The U-FRIN code is documented in
 [`experiments/ufrin/README.md`](experiments/ufrin/README.md). Its default
 pre-trained run is `results/ufrin/cpu_seed0/`, downloaded from Hugging Face.
+The folder is kept for individual experiments (`experiments/<name>/`), as set
+out in [`CLAUDE.md`](CLAUDE.md); U-FRIN is currently the only one present.
 
 ### Other folders
 
@@ -231,7 +231,7 @@ pre-trained run is `results/ufrin/cpu_seed0/`, downloaded from Hugging Face.
 | [`notebooks/`](notebooks/) | Shared notebooks; `comparison_results/` stores the saved scores used by notebook 04 |
 | [`supplied_materials/`](supplied_materials/) | The organisers' brief, example notebook, mask image and scoring client — do not edit |
 | [`tests/`](tests/) | `pytest` checks for methods, the pipeline, scoring, calibration, the weight downloader and U-FRIN |
-| [`notes/`](notes/) | Planning notes and experiment records (including negative results) |
+| [`notes/`](notes/) | Meeting notes and experiment records |
 | `data/` | Local data only: `afm_height.npz`, `pfm_amplitude.npz`, `topography.npz`, `kpfm.npz`, `stem.npz`, manifests and training data |
 | `results/` | Local outputs only: run folders, checkpoints, predictions, score tables and error maps |
 
