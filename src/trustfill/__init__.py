@@ -9,6 +9,7 @@ from .ml.direct_unet_avg import predict as direct_unet_avg_predict
 from .ml.direct_unet_crps import predict as direct_unet_crps_predict
 from .ml.residual_learning_unet_avg import predict as residual_learning_unet_avg_predict
 from .ml.residual_learning_unet_crps import predict as residual_learning_unet_crps_predict
+from .ml.ufrin import predict as ufrin_predict
 from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
 from .uq.baseline import estimate_std as baseline_std
 from .uq.disagreement import estimate_std as disagreement_std
@@ -46,6 +47,7 @@ TRAINED_METHODS = {}
 ML_METHODS = {
     "residual_learning_unet_crps": residual_learning_unet_crps_predict,
     "residual_learning_unet_avg": residual_learning_unet_avg_predict,
+    "ufrin": ufrin_predict,
     "direct_unet_crps": direct_unet_crps_predict,
     "direct_unet_avg": direct_unet_avg_predict,
 }
