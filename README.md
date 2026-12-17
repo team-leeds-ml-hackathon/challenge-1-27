@@ -1,6 +1,6 @@
 # Challenge 1.27 — Trust the Fill
 
-**Team Leeds** · ML for Microscopy Hackathon, 2026
+**Team Leeds** · ML for Microscopy Hackathon, 2026 · [MIT License](LICENSE)
 
 Scanning microscopes lose data all the time: scan lines are skipped, scans stop
 early, and tip changes or dirt leave holes. Our job is to fill those gaps in
@@ -33,6 +33,7 @@ analysis that compares every method.
 - [Notebooks](#notebooks)
 - [Adding a method](#adding-a-method)
 - [Team and contributions](#team-and-contributions)
+- [License](#license)
 - [Working agreements](#working-agreements)
 
 ## What we are doing
@@ -447,18 +448,30 @@ The full interface, rules, calibration details and analysis commands are in
 
 ## Team and contributions
 
-**Team Leeds**
+**Team Leeds** (the whole team) — shared pipeline, calibration, evaluation,
+notebooks and documentation.
 
-- **Luke Thomas** — residual U-Net, training code and report.
-- **Daniel Eddie Rollins** — retrained models and team lead.
-- **Priyanga Gnanasekar** — synthetic AFM data.
-- **Yueqi Wang** — U-FRIN and classical methods.
-- **Team Leeds (the whole team)** — shared pipeline, calibration, evaluation,
-  notebooks and documentation.
+- **Luke Thomas** ([@Luke-R-Thomas](https://github.com/Luke-R-Thomas)) —
+  residual U-Net, training code and report.
+- **Daniel Eddie Rollins** ([@derollins](https://github.com/derollins)) —
+  retrained models and team lead.
+- **Priyanga Gnanasekar**
+  ([@priyangagnanasekar7-pri](https://github.com/priyangagnanasekar7-pri)) —
+  synthetic AFM data.
+- **Yueqi Wang** ([@Wang-1971](https://github.com/Wang-1971)) — U-FRIN and
+  classical methods.
+- **Mounika Packirisamy**
+  ([@Mounika-Packirisamy](https://github.com/Mounika-Packirisamy)) — harmonic,
+  kriging and OpenCV (Telea / Navier–Stokes) reconstructors in
+  [`src/trustfill/reconstruct/`](src/trustfill/reconstruct/).
 
-Additional method contributions: Mounika wrote the harmonic, kriging and
-OpenCV (Telea / Navier–Stokes) reconstructors in
-[`src/trustfill/reconstruct/`](src/trustfill/reconstruct/).
+## License
+
+The Team Leeds code and documentation in this repository are released under the
+[MIT License](LICENSE). The challenge materials in
+[`supplied_materials/`](supplied_materials/) come from the organisers'
+MIT-licensed challenge repository. The trained model weights are distributed
+separately on Hugging Face under CC BY 4.0.
 
 ## Working agreements
 
