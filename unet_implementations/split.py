@@ -23,7 +23,7 @@ import numpy as np
 
 from build_real_dataset import load_real_dataset
 
-# Paths are built from this file's location (residual_learning/), so they work from any working folder
+# Paths are built from this file's location (unet_implementations/), so they work from any working folder
 UNET_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
