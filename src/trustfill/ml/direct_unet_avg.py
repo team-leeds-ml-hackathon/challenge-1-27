@@ -1,7 +1,7 @@
 """Direct UNet (no residual learning, chosen on the 9-metric average): mean and std from a trained network.
 
 The model, its training and its prediction steps live in the repository's
-``residual_learning/`` folder (see its README.md); this file only connects
+``unet_implementations/`` folder (see its README.md); this file only connects
 that folder's ``predict`` to the pipeline. In short, for each image:
 
 1. scale it to 0-1 from its visible pixels,
@@ -12,11 +12,11 @@ that folder's ``predict`` to the pipeline. In short, for each image:
    factor k fitted on validation scans (calibration.json).
 
 The same training run as direct_unet_crps, but the epoch and the std scale k were
-re-chosen without retraining by residual_learning/revalidate_unet_avg.py: the lowest
+re-chosen without retraining by unet_implementations/revalidate_unet_avg.py: the lowest
 equally weighted average of all 9 server metrics, each compared with biharmonic +
 constant std. Its std is already scaled, so the team calibration leaves it alone.
 
-The trained model is in ``residual_learning/models/direct_unet_avg/``:
+The trained model is in ``unet_implementations/models/direct_unet_avg/``:
 ``model.pt`` (not in git) and ``calibration.json``. Without the weights,
 ``is_available`` returns False and the tests skip this method. torch is
 needed (the ``ml`` extra).
@@ -34,7 +34,7 @@ import numpy as np
 from ..data import REPO_ROOT
 from ..interface import ImageInfo, Prediction
 
-FOLDER = REPO_ROOT / "residual_learning"            # the self-contained UNet folder
+FOLDER = REPO_ROOT / "unet_implementations"            # the self-contained UNet folder
 MODEL_DIR = FOLDER / "models" / "direct_unet_avg"   # model.pt + calibration.json
 
 
