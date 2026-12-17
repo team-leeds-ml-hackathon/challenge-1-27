@@ -9,8 +9,8 @@ unet_model.py: the UNet that fills in missing pixels and gives a std for each.
     loss = crps_loss(mean, std, target, loss_mask, data_range)
     model, epoch = load_unet("results/unet_main/best_model.pt", device)   # a saved model
 
-From Luke Thomas, https://github.com/Luke-R-Thomas/SimAFM-Unet
-(unet/unet_model.py), itself based on uygarkurt/UNet-PyTorch.
+From Luke Thomas, https://github.com/Luke-R-Thomas/LAFM-UNet
+(unet/model.py), itself based on uygarkurt/UNet-PyTorch.
 
 Changes:
 1. Two input channels: pre-filled image and mask.
