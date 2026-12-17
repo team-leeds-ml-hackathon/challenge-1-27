@@ -19,6 +19,7 @@ dependencies = [
     "matplotlib==3.11.2",
     "scikit-image==0.26.0",
     "scikit-learn==1.8.0",  # Gaussian process (joint/gp.py)
+    "opencv-python-headless==5.1.0.95",  # Telea and Navier-Stokes inpainting (reconstruct/telea.py)
     "pandas==3.1.2",
     "gradio_client==2.7.2",  # talks to the scoring server
 ]

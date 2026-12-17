@@ -15,6 +15,9 @@ src/trustfill/
 ├── scoring.py           download data, official scoring, saving results
 ├── reconstruct/         reconstruction (inpainting) methods
 │   ├── biharmonic.py
+│   ├── harmonic.py      Laplace fill (Mounika)
+│   ├── kriging.py       local Gaussian-process fill (Mounika)
+│   ├── telea.py         OpenCV Telea and Navier-Stokes inpainting (Mounika)
 │   └── template_reconstruct.py
 ├── uq/                  uncertainty (UQ) methods
 │   ├── baseline.py      global baseline: std of the observed pixels
