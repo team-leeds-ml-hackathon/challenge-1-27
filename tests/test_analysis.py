@@ -147,3 +147,51 @@ def test_normalised_group_errors_run_from_best_to_worst():
         assert table.loc[("overall", "best"), name] == 0
         assert table.loc[("overall", "worst"), name] == 1
         assert 0 < table.loc[("overall", "middle"), name] < 1
+
+
+def test_change_in_error_and_its_plot():
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+
+    from trustfill.analysis.plots import change_in_error, plot_change_in_error
+
+    rows = []
+    for model, error in [("ref", 0.2), ("better", 0.1)]:
+        for group in [*MASK_KINDS, "overall"]:
+            rows.append({"model": model, "dataset": "topography", "group": group, **fake_metrics(error)})
+    scores = pd.DataFrame(rows)
+    change = change_in_error(scores, "topography", "better", "ref", "overall")
+    assert np.allclose(change[OFFICIAL_METRICS].to_numpy(), -50)   # half the error on every metric
+    for figure in [plot_change_in_error(scores, "topography", "better", "ref"),
+                   plot_change_in_error(scores, "topography", "better", "ref", groups=[*MASK_KINDS, "overall"]),
+                   plot_change_in_error(scores, "topography", ["better", "ref"], "ref")]:
+        plt.close(figure)
+
+
+def test_by_mask_kind_plot():
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+
+    from trustfill.analysis.plots import plot_by_mask_kind
+
+    rows = []
+    for model, error in [("a", 0.2), ("b", 0.1)]:
+        for group in [*MASK_KINDS, "overall"]:
+            rows.append({"model": model, "dataset": "topography", "group": group, **fake_metrics(error)})
+    plt.close(plot_by_mask_kind(pd.DataFrame(rows), "topography", ["a", "b"], ["crps", "coverage_90"]))
+
+
+def test_head_to_head_plot():
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+
+    from trustfill.analysis.plots import plot_head_to_head
+
+    rows = []
+    for model, error in [("a", 0.2), ("b", 0.1)]:
+        for group in [*MASK_KINDS, "overall"]:
+            rows.append({"model": model, "dataset": "topography", "group": group, **fake_metrics(error)})
+    plt.close(plot_head_to_head(pd.DataFrame(rows), "topography", ["a", "b"], labels=["A", "B"]))

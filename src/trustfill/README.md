@@ -41,6 +41,7 @@ src/trustfill/
 │   ├── residual_learning_unet_extra_data_avg.py  the extra-data UNet, chosen on the 9-metric average
 │   ├── residual_learning_unet_synthetic_data.py      the residual UNet with Priyanga's synthetic images
 │   ├── residual_learning_unet_synthetic_data_avg.py  the same, chosen on the 9-metric average
+│   ├── mask_specific.py the best model for each mask kind (gp or a U-Net), as one method
 │   ├── download.py      fetches the weights from Hugging Face (team-leeds-ml-hackathon/trustfill-unets)
 │   └── template_ml.py
 ├── analysis/            compare finished models on the official server
@@ -251,9 +252,8 @@ std. The notebook never runs the calibration; it only reads the JSON.
 joint methods, ML methods) on one or more datasets, times each, scores it on
 the official server and saves the results in
 `results/model_analysis/<timestamp>/` (`official_scores.csv` has a `seconds`
-column). `notebooks/03_model_analysis.ipynb` compares a few chosen models in
-detail; `notebooks/04_method_comparison.ipynb` compares every method, for the
-judges, and by default loads the saved scores in
+column). `notebooks/03_method_comparison.ipynb` compares the methods step by step, for
+the judges, and by default loads the saved scores in
 `notebooks/comparison_results/` (metrics only, no images). For slow models run
 the loop as a script and load the run in a notebook:
 
