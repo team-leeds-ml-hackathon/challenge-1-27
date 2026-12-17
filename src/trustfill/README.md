@@ -31,6 +31,10 @@ src/trustfill/
 │   ├── residual_learning_unet_crps.py   UNet from residual_learning/ (chosen on CRPS)
 │   ├── residual_learning_unet_avg.py    the same UNet, chosen on the 9-metric average
 │   └── template_ml.py
+├── analysis/            compare finished models on the official server
+│   ├── runner.py        run and score a list of models; also a script
+│   ├── tables.py        metrics as errors, ratios to a reference, one score
+│   └── plots.py         the plots of notebooks/03_model_analysis.ipynb
 ├── calibration/         offline calibration: one std scale per mask kind
 │   ├── samples.py       self-supervised samples (extra hidden pixels)
 │   ├── calibrate.py     fits the scales; run as a script
@@ -222,6 +226,24 @@ python -m trustfill.calibration.calibrate --uq --joint gp        # just the GP (
 Trained methods aren't calibrated by this script yet, because they need to be
 fitted first. ML methods aren't calibrated here at all: they scale their own
 std. The notebook never runs the calibration; it only reads the JSON.
+
+## Comparing models on the server
+
+`analysis/` runs any list of models (pairs such as `"biharmonic+distance"`,
+joint methods, ML methods) on one or more datasets, scores each on the
+official server (metrics only, never error maps) and saves the results in
+`results/model_analysis/<timestamp>/`. The notebook
+`notebooks/03_model_analysis.ipynb` plots them; for slow models run the
+loop as a script and load the run in the notebook with `RUN_NEW = False`:
+
+```text
+python -m trustfill.analysis.runner --models biharmonic+baseline gp --all-ml --datasets topography
+```
+
+The comparison score turns each of the 9 metrics into an error (0 = perfect),
+divides it by a reference model's error on the same dataset and mask kind, and
+averages the 9 ratios (1.0 = as good as the reference, lower is better), as
+in `residual_learning/metrics.py`. Use it to compare methods, never to tune them.
 
 ## Local self-supervised score
 
