@@ -7,8 +7,10 @@ gives each one a name (its "method ID"). See src/trustfill/README.md.
 from .joint.gp import predict as gp_predict
 from .ml.direct_unet_avg import predict as direct_unet_avg_predict
 from .ml.direct_unet_crps import predict as direct_unet_crps_predict
+from .ml.residual_learning_unet_150ep import predict as residual_learning_unet_150ep_predict
 from .ml.residual_learning_unet_avg import predict as residual_learning_unet_avg_predict
 from .ml.residual_learning_unet_crps import predict as residual_learning_unet_crps_predict
+from .ml.residual_learning_unet_extra_data import predict as residual_learning_unet_extra_data_predict
 from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
 from .uq.baseline import estimate_std as baseline_std
 from .uq.disagreement import estimate_std as disagreement_std
@@ -48,4 +50,6 @@ ML_METHODS = {
     "residual_learning_unet_avg": residual_learning_unet_avg_predict,
     "direct_unet_crps": direct_unet_crps_predict,
     "direct_unet_avg": direct_unet_avg_predict,
+    "residual_learning_unet_150ep": residual_learning_unet_150ep_predict,
+    "residual_learning_unet_extra_data": residual_learning_unet_extra_data_predict,
 }
