@@ -1,6 +1,6 @@
 # Challenge 1.27 — Trust the Fill
 
-**Team Leeds** · ML for Microscopy Hackathon, 2026
+**Team Leeds** · ML for Microscopy Hackathon, 2026 · [MIT License](LICENSE)
 
 Scanning microscopes lose data all the time: scan lines are skipped, scans stop
 early, and tip changes or dirt leave holes. Our job is to fill those gaps in
@@ -33,6 +33,7 @@ analysis that compares every method.
 - [Notebooks](#notebooks)
 - [Adding a method](#adding-a-method)
 - [Team and contributions](#team-and-contributions)
+- [License](#license)
 - [Working agreements](#working-agreements)
 
 ## What we are doing
@@ -307,6 +308,16 @@ tables.
 | `direct_unet_crps` | Direct U-Net (mean predicted directly), chosen on CRPS |
 | `direct_unet_avg` | Direct U-Net, chosen on the nine-metric average |
 
+**U-FRIN's current status.** In the saved topography comparison, U-FRIN has the
+best `unc_err_corr` and second-best `calib_error`, but it is the weakest learned
+model on every accuracy metric and on CRPS. Its error is concentrated in cutoff
+and lake gaps. A major caveat is that U-FRIN is trained only on external AFM
+data, while the residual U-Nets also train on the 51 challenge topography
+images; this is not a like-for-like comparison. The full failure analysis and
+next steps are in [`experiments/ufrin/README.md`](experiments/ufrin/README.md#results-limitations-and-next-steps).
+Until the mean improves, U-FRIN is retained as an experimental and
+uncertainty-analysis method rather than the primary fill.
+
 The two direct U-Nets are comparison models and are registered in the pipeline.
 The Hugging Face repository currently holds the eight residual U-Net
 checkpoints and U-FRIN; the direct models' weights are not on the hub, so train
@@ -437,18 +448,30 @@ The full interface, rules, calibration details and analysis commands are in
 
 ## Team and contributions
 
-**Team Leeds**
+**Team Leeds** (the whole team) — shared pipeline, calibration, evaluation,
+notebooks and documentation.
 
-- **Luke Thomas** — residual U-Net, training code and report.
-- **Daniel Eddie Rollins** — retrained models and team lead.
-- **Priyanga Gnanasekar** — synthetic AFM data.
-- **Yueqi Wang** — U-FRIN and classical methods.
-- **Team Leeds (the whole team)** — shared pipeline, calibration, evaluation,
-  notebooks and documentation.
+- **Luke Thomas** ([@Luke-R-Thomas](https://github.com/Luke-R-Thomas)) —
+  residual U-Net, training code and report.
+- **Daniel Eddie Rollins** ([@derollins](https://github.com/derollins)) —
+  retrained models and team lead.
+- **Priyanga Gnanasekar**
+  ([@priyangagnanasekar7-pri](https://github.com/priyangagnanasekar7-pri)) —
+  synthetic AFM data.
+- **Yueqi Wang** ([@Wang-1971](https://github.com/Wang-1971)) — U-FRIN and
+  classical methods.
+- **Mounika Packirisamy**
+  ([@Mounika-Packirisamy](https://github.com/Mounika-Packirisamy)) — harmonic,
+  kriging and OpenCV (Telea / Navier–Stokes) reconstructors in
+  [`src/trustfill/reconstruct/`](src/trustfill/reconstruct/).
 
-Additional method contributions: Mounika wrote the harmonic, kriging and
-OpenCV (Telea / Navier–Stokes) reconstructors in
-[`src/trustfill/reconstruct/`](src/trustfill/reconstruct/).
+## License
+
+The Team Leeds code and documentation in this repository are released under the
+[MIT License](LICENSE). The challenge materials in
+[`supplied_materials/`](supplied_materials/) come from the organisers'
+MIT-licensed challenge repository. The trained model weights are distributed
+separately on Hugging Face under CC BY 4.0.
 
 ## Working agreements
 

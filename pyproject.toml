@@ -11,6 +11,8 @@ name = "trustfill"
 version = "0.1.0"
 description = "Team Leeds: uncertainty-aware inpainting for Challenge 1.27, Trust the Fill"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"  # numpy 2.5.5 and scipy 1.18.1 need 3.12; our code also runs on 3.11
 # Pinned so everyone on the team gets the same results.
 dependencies = [

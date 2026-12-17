@@ -10,6 +10,12 @@ The training data are external AFM height maps (afMLevel and Rajan2025-TiSe2).
 The `afm_height` and `topography` challenge images are used for self-supervised
 evaluation, not phase-1 training.
 
+> **Current status.** U-FRIN's uncertainty is strong, but its mean
+> reconstruction is the weakest of the learned models in the saved topography
+> comparison. Because the fill itself must be accurate, the current checkpoint
+> is not a competitive submission method. The reasons and the next experiments
+> are in [Results, limitations and next steps](#results-limitations-and-next-steps).
+
 ## How U-FRIN works
 
 ![U-FRIN architecture](figures/ufrin_architecture.png)
@@ -23,10 +29,11 @@ U-FRIN fills a masked image and estimates the uncertainty of the fill **with the
 same network**. It is a residual U-Net with a Fourier path:
 
 1. **Input.** The observed image is normalised from its visible pixels. The
-   network receives nine channels: the observed image (holes zeroed), the binary
-   mask, a coarse pre-fill (if `use_prefill` is on), and a one-hot vector for the
-   six challenge mask kinds (if `use_kind` is on). Mask-kind conditioning tells
-   the network which gap geometry it is filling without changing the pipeline.
+   released checkpoint uses nine channels: the observed image (holes zeroed), the
+   binary mask, a coarse pre-fill, and a one-hot vector for the six challenge
+   mask kinds. The ablation flags `use_prefill` and `use_kind` can switch the last
+   two groups off. Mask-kind conditioning tells the network which gap geometry
+   it is filling without changing the pipeline.
 2. **Coarse pre-fill.** A cheap pre-fill gives the network a smooth starting
    point. The observed image and known-pixel mask are average-pooled by 4×4,
    divided as a normalised convolution, filled with the global mean where no
@@ -66,6 +73,111 @@ The released checkpoint is exposed as the ML method `ufrin` by
 loads `results/ufrin/cpu_seed0/` by default and applies the saved target-domain
 calibration. The rest of this file covers the training data, Aire workflow,
 metrics and analysis scripts.
+
+## Results, limitations and next steps
+
+The saved topography comparison
+([notebook 04](../../notebooks/04_method_comparison.ipynb); raw rows:
+[`official_scores.csv`](../../notebooks/comparison_results/topography_2026-12-17/official_scores.csv))
+separates the mean from the uncertainty clearly:
+
+| Model | nRMSE | SSIM | CRPS | calib_error | coverage_90 | unc_err_corr |
+|---|---:|---:|---:|---:|---:|---:|
+| U-FRIN | 0.0552 | 0.663 | 0.0295 | 0.0779 | 0.905 | 0.358 |
+| residual U-Net family (8 variants) | 0.0419–0.0426 | 0.742–0.745 | 0.0222–0.0233 | 0.090–0.125 | 0.863–0.928 | 0.268–0.329 |
+
+U-FRIN is the weakest learned model on every accuracy metric and on CRPS. It is
+not the worst of all 32 methods on nRMSE (some classical pairs are worse), but
+it is last on SSIM. The uncertainty, in contrast, is genuinely good: coverage
+0.905 is close to the 0.90 target, `calib_error` 0.0779 is second best and
+`unc_err_corr` 0.358 is the best of the 32 methods. However, CRPS is worse than
+every other learned model because it rewards both accuracy and honest
+uncertainty. A well-calibrated interval around a poor fill still has little
+practical value; the uncertainty advantage does not rescue the model.
+
+The error is concentrated in the large gaps. U-FRIN's official nRMSE by mask
+kind is 0.1248 (cutoff), 0.0898 (lakes), 0.0399 (scan_lines), 0.0369 (blobs),
+0.0206 (dropped_pixels) and 0.0192 (random_lines). Since the six mask kinds
+count equally, cutoff and lakes dominate the overall score. On cutoff even the
+harmonic fill is slightly better than U-FRIN (nRMSE 0.1217 vs 0.1248, SSIM
+0.0969 vs 0.0495). On lakes the residual U-Net is much better (nRMSE 0.0637 vs
+0.0898). The per-mask-kind uncertainty calibration also mainly corrects the
+overall scale: within a deep cutoff its ranking is weak (the reliability
+analysis on target self-supervised samples finds cutoff AUROC 0.633 and
+Spearman 0.214). Most of the aggregate
+`unc_err_corr` comes from differences between mask kinds or distance, not from
+local predictability inside one gap.
+
+### Why the mean is weak
+
+The current run cannot separate these causes completely; they overlap.
+
+1. **The training sets are not comparable.** U-FRIN is trained only on
+   external AFM data: 170 records from two public sources (afMLevel
+   training/levelled and Rajan2025-TiSe2) and never on a challenge image. The
+   residual U-Nets use 83 external scans from seven public datasets and all 51
+   challenge topography images (their original gaps untouched; new masks only
+   on visible pixels), with four flips giving 536 training frames. The U-Net
+   family has seen the target domain; U-FRIN has not. This is the largest
+   caveat in the "U-FRIN is worst" comparison and means it is not a like-for-like
+   architecture test.
+2. **The cleaning and levelling are not the same.** The U-Net pipeline
+   plane-levels every real scan, flattens scan lines and manually removes scans
+   that do not look like the challenge surfaces. U-FRIN's loader uses the
+   prepared external pool with robust per-image median/MAD normalisation; it
+   does not apply the same plane fit, scan-line flattening, hand exclusions or
+   target-image training. The afMLevel part is already the dataset's
+   "training/levelled" split, so the issue is not simply that U-FRIN used raw
+   unlevelled files. The cleaning and levelling standard may still differ from
+   the target and from the U-Net pipeline, including whether the Rajan data
+   match the target acquisition conditions; this is a plausible contributor,
+   not a proven cause.
+3. **Large gaps are intrinsically hard.** In a cutoff the network has to
+   continue a band from one boundary; lakes have little nearby context. U-FRIN's
+   global Fourier path sees the whole image but does not encode scan direction
+   or a directional continuation prior, and its uncertainty calibration is per
+   mask kind, not spatial. The hard-mask fine-tune (below) did not improve this,
+   so simply resampling difficult masks is not the answer.
+4. **The pre-fill and architecture are a possible mismatch for this task.**
+   U-FRIN corrects a cheap coarse normalised-convolution pre-fill. The residual
+   U-Net starts from a biharmonic pre-fill and has been trained on target images.
+   The FFC blocks add global frequency context, but the earlier directional
+   benchmark did not find a stable long-range periodic phase that could be
+   extrapolated reliably. The result is consistent with the network failing on
+   continuation rather than on local texture.
+
+### What to try next
+
+1. **Make the data comparable first.** Retrain U-FRIN with the challenge
+   topography images (visible pixels only, new masks; never the hidden truth)
+   and/or more of the external data used by the U-Net. Use the same
+   train/validation image splits and evaluate both models on the same 24
+   held-out scans and the same target self-supervised samples. Only then can
+   architecture differences be measured.
+2. **Test the cleaning/levelling hypothesis as a controlled experiment.** Put
+   the external pool through the U-Net's plane levelling, scan-line flattening
+   and manual exclusions; audit residual tilt, scan-line steps, height scale and
+   noise per source. Retrain on the cleaned pool and compare with the frozen
+   model. If cleaning helps, use one shared data pipeline for both models.
+3. **Improve the large-gap prior.** Try a biharmonic, harmonic or kriging
+   pre-fill instead of the coarse normalised-convolution pre-fill; add
+   distance-to-boundary and scan-direction features; test an explicit
+   directional/1D continuation branch for cutoff. Longer training or more
+   capacity alone is unlikely to fix a missing prior.
+4. **Keep uncertainty work after the mean is competitive.** The per-mask-kind
+   calibration already gives good aggregate coverage and the best error-ranking
+   correlation. A conditional uncertainty model (distance, roughness, local
+   model features) could improve within-cutoff ranking, but it should be
+   validated on grouped image splits and should not be presented as a substitute
+   for a better mean.
+5. **Report the comparison honestly.** State that U-FRIN is external-only while
+   the U-Nets see the target images; do not claim an architecture win or loss
+   from this comparison alone.
+
+Until the mean improves, U-FRIN remains useful as an experimental and
+uncertainty-analysis method, not as the team's primary reconstruction. The
+details of the data sources, training, reliability analysis and the rejected
+hard-mask fine-tune follow below.
 
 ## Training data sources and licences
 
