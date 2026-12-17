@@ -13,6 +13,10 @@ from .ml.residual_learning_unet_avg import predict as residual_learning_unet_avg
 from .ml.residual_learning_unet_crps import predict as residual_learning_unet_crps_predict
 from .ml.residual_learning_unet_extra_data import predict as residual_learning_unet_extra_data_predict
 from .ml.residual_learning_unet_extra_data_avg import predict as residual_learning_unet_extra_data_avg_predict
+from .ml.residual_learning_unet_synthetic_data import predict as residual_learning_unet_synthetic_data_predict
+from .ml.residual_learning_unet_synthetic_data_avg import (
+    predict as residual_learning_unet_synthetic_data_avg_predict,
+)
 from .ml.ufrin import predict as ufrin_predict
 from .reconstruct.biharmonic import reconstruct as biharmonic_reconstruct
 from .reconstruct.harmonic import reconstruct as harmonic_reconstruct
@@ -66,4 +70,6 @@ ML_METHODS = {
     "residual_learning_unet_extra_data": residual_learning_unet_extra_data_predict,
     "residual_learning_unet_150ep_avg": residual_learning_unet_150ep_avg_predict,
     "residual_learning_unet_extra_data_avg": residual_learning_unet_extra_data_avg_predict,
+    "residual_learning_unet_synthetic_data": residual_learning_unet_synthetic_data_predict,
+    "residual_learning_unet_synthetic_data_avg": residual_learning_unet_synthetic_data_avg_predict,
 }

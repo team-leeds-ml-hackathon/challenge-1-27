@@ -39,6 +39,9 @@ src/trustfill/
 │   ├── residual_learning_unet_extra_data.py  the residual UNet with extra thin-film scans
 │   ├── residual_learning_unet_150ep_avg.py       the 150-epoch UNet, chosen on the 9-metric average
 │   ├── residual_learning_unet_extra_data_avg.py  the extra-data UNet, chosen on the 9-metric average
+│   ├── residual_learning_unet_synthetic_data.py      the residual UNet with Priyanga's synthetic images
+│   ├── residual_learning_unet_synthetic_data_avg.py  the same, chosen on the 9-metric average
+│   ├── download.py      fetches the weights from Hugging Face (team-leeds-ml-hackathon/trustfill-unets)
 │   └── template_ml.py
 ├── analysis/            compare finished models on the official server
 │   ├── runner.py        run and score a list of models; also a script
@@ -81,6 +84,11 @@ are never committed, so `is_available()` says whether they are on this
 machine (the tests skip the method when they aren't); they apply their own
 std scaling, so the team calibration leaves them alone; and their training
 lives in the owner's own folder (e.g. `unet_implementations/`).
+
+To get the team's trained weights, run `python -m trustfill.ml.download` from the
+repository root (the notebook does this for you when ML methods are selected). It
+copies any missing files from the public Hugging Face repository
+`team-leeds-ml-hackathon/trustfill-unets`.
 
 Inputs:
 
