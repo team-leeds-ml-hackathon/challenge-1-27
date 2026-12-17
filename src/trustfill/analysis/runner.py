@@ -8,20 +8,27 @@ A model is named the way the dev notebook names it:
 
 Pairs and joint methods get the team calibration (one std scale per mask kind)
 when ``use_calibration`` is on; ML methods scale their own std and are left
-alone. Only metrics are asked for (no error maps), so nothing returned by the
-server holds ground truth.
+alone. By default only metrics are asked for. With ``maps_per_group`` > 0 the
+server also returns error maps: they contain ground truth, so look at them
+but never use them for training or tuning.
 
 Each run writes ``results/model_analysis/<timestamp>/``:
 
-- ``experiment_config.json``: the settings and git commit,
-- ``official_scores.csv``: one row per dataset, model and mask group,
-- ``<dataset>/<model>.json``: each raw server response.
+- ``experiment_config.json``: the settings, git commit, prediction times and failures,
+- ``official_scores.csv``: one row per dataset, model and mask group; ``seconds``
+  is the time the model took to predict the whole dataset,
+- ``<dataset>/<model>.json``: each raw server response,
+- ``<dataset>/maps/<model>/``: error maps, if asked for,
+- ``local_scores.csv``: the local self-supervised check, if run (see local_check.py).
 
 The CSV is rewritten after every model, so an interrupted run keeps what it
-scored. As a script (handy for slow models such as the GP)::
+scored; give the same folder again (``run_dir`` / ``--resume``) to carry on,
+skipping what is already scored. As a script (handy for slow models such as the GP)::
 
     python -m trustfill.analysis.runner --models biharmonic+baseline residual_learning_unet_crps
     python -m trustfill.analysis.runner --all-ml --datasets topography afm_height
+    python -m trustfill.analysis.runner --all --maps 1 --local-check     # the full comparison
+    python -m trustfill.analysis.runner --all --resume results/model_analysis/20261217_150000
 """
 
 from __future__ import annotations
@@ -56,7 +63,8 @@ from ..scoring import (
 
 ANALYSIS_RESULTS_DIR = REPO_ROOT / "results" / "model_analysis"
 SCORES_FILE = "official_scores.csv"
-SCORE_COLUMNS = ["model", "dataset", "group", "n", *OFFICIAL_METRICS]
+CONFIG_FILE = "experiment_config.json"
+SCORE_COLUMNS = ["model", "dataset", "group", "n", *OFFICIAL_METRICS, "seconds"]
 
 
 @dataclass
@@ -77,6 +85,19 @@ def available_ml_methods() -> list[str]:
         name for name, predict in ML_METHODS.items()
         if importlib.import_module(predict.__module__).is_available()
     ]
+
+
+def all_pairs() -> list[str]:
+    """Every reconstruction method paired with every UQ method, e.g. "biharmonic+distance"."""
+
+    return [f"{reconstructor}+{uq}" for reconstructor in RECONSTRUCTORS for uq in UQ_METHODS]
+
+
+def all_models() -> list[str]:
+    """Every registered method that can run here: all pairs, the joint methods, and the ML
+    methods whose weights are on this machine."""
+
+    return all_pairs() + list(JOINT_METHODS) + available_ml_methods()
 
 
 def resolve_model(name: str, *, use_calibration: bool = True) -> Model:
@@ -122,12 +143,20 @@ def score_models(
     use_calibration: bool = True,
     base_seed: int = 0,
     results_dir: Path = ANALYSIS_RESULTS_DIR,
+    maps_per_group: int = 0,
+    run_dir: Path | None = None,
+    submit: bool = True,
 ) -> tuple[pd.DataFrame, Path]:
     """Run and score every model on every dataset; return the score table and the run folder.
 
     A model that fails on a dataset (an error while running or scoring) is
     reported and skipped, so one problem doesn't lose a long run. The table
     has one row per model, dataset and group ("overall" and each mask kind).
+
+    maps_per_group: error-map rows per mask kind, 0-3 (0 = metrics only).
+        Error maps contain ground truth: look only, never train or tune on them.
+    run_dir: an earlier run folder to carry on in; models already scored there are skipped.
+    submit: False runs and checks every model and times it, without contacting the server.
     """
 
     if not model_names:
@@ -141,21 +170,31 @@ def score_models(
     # Resolve every name first, so a typo stops the run before any scoring.
     models = [resolve_model(name, use_calibration=use_calibration) for name in model_names]
 
-    run_dir, timestamp = create_run_directory(results_dir)
-    config: dict[str, Any] = {
-        "timestamp": timestamp,
-        "git_commit": git_commit(),
-        "models": model_names,
-        "team_calibrated": [model.name for model in models if model.is_calibrated],
-        "datasets": datasets,
-        "use_calibration": use_calibration,
-        "base_seed": base_seed,
-        "maps_per_group": 0,
-        "runtime_seconds": {},
-        "failed": {},
-    }
+    if maps_per_group not in (0, 1, 2, 3):
+        raise ValueError("maps_per_group must be 0, 1, 2 or 3.")
 
     rows: list[dict[str, Any]] = []
+    if run_dir is None:
+        run_dir, timestamp = create_run_directory(results_dir)
+        config: dict[str, Any] = {"timestamp": timestamp, "runtime_seconds": {}, "failed": {}}
+    else:
+        # Carry on in an earlier run: keep its scores and skip the models it already scored.
+        run_dir = Path(run_dir)
+        config = json.loads((run_dir / CONFIG_FILE).read_text(encoding="utf-8"))
+        timestamp = config["timestamp"]
+        config["failed"] = {}   # failures are tried again
+        if (run_dir / SCORES_FILE).is_file():
+            rows = load_scores(run_dir).to_dict("records")
+    config.update({
+        "git_commit": git_commit(),
+        "models": list(dict.fromkeys(config.get("models", []) + model_names)),
+        "team_calibrated": [model.name for model in models if model.is_calibrated],
+        "datasets": list(dict.fromkeys(config.get("datasets", []) + datasets)),
+        "use_calibration": use_calibration,
+        "base_seed": base_seed,
+        "maps_per_group": maps_per_group,
+    })
+    done = {(row["dataset"], row["model"]) for row in rows}
     for dataset in datasets:
         if not (DATA_DIR / f"{dataset}.npz").is_file():
             print(f"{dataset}: downloading into {DATA_DIR} ...", flush=True)
@@ -165,13 +204,20 @@ def score_models(
 
         for model in models:
             key = f"{dataset}/{model.name}"
+            if (dataset, model.name) in done:
+                print(f"{key}: already scored, skipped", flush=True)
+                continue
             try:
                 started = perf_counter()
                 predictions = run_method(model.predictor, data, infos, method_name=model.name)
                 validate_predictions(predictions, data, name=key)
                 runtime = perf_counter() - started
+                if not submit:
+                    print(f"{key}: ran on {len(data)} images in {runtime:.1f}s (not scored)", flush=True)
+                    config["runtime_seconds"][key] = round(runtime, 1)
+                    continue
                 print(f"{key}: ran on {len(data)} images in {runtime:.1f}s; scoring ...", flush=True)
-                result = score_official(predictions, dataset, maps_per_group=0)
+                result = score_official(predictions, dataset, maps_per_group=maps_per_group)
             except Exception as error:  # keep going: one failing model shouldn't stop the others
                 print(f"{key}: FAILED ({type(error).__name__}: {error})", flush=True)
                 config["failed"][key] = traceback.format_exc(limit=3)
@@ -182,11 +228,14 @@ def score_models(
                                  reconstructor=model.reconstructor, uq=model.uq, timestamp=timestamp)
             for row in flatten_official_result(result, dataset=dataset, reconstructor=model.reconstructor,
                                                uq=model.uq, timestamp=timestamp):
-                rows.append({"model": model.name, **row})
+                rows.append({"model": model.name, **row, "seconds": round(runtime, 1)})
 
             # Save after every model, so an interrupted run keeps its scores.
             scores_table(rows).to_csv(run_dir / SCORES_FILE, index=False)
             _write_config(run_dir, config)
+            overall = result["overall"]
+            print(f"{key}: CRPS {overall['crps']:.4f}, NRMSE {overall['nrmse']:.4f}, "
+                  f"coverage_90 {overall['coverage_90']:.3f}", flush=True)
 
     _write_config(run_dir, config)
     scores = scores_table(rows)
@@ -207,6 +256,20 @@ def load_scores(run_dir: str | Path) -> pd.DataFrame:
     return pd.read_csv(Path(run_dir) / SCORES_FILE)
 
 
+def error_map_files(run_dir: str | Path, dataset: str) -> dict[str, list[Path]]:
+    """The saved error-map images of one dataset: {model folder name: [image files]}.
+
+    Folder names are "<reconstruction>__<uq>", e.g. "biharmonic__distance_cal" or
+    "gp__gp_cal"; ML methods repeat their name, e.g. "ufrin__ufrin". Error maps
+    contain ground truth: look only.
+    """
+
+    maps_dir = Path(run_dir) / dataset / "maps"
+    if not maps_dir.is_dir():
+        return {}
+    return {folder.name: sorted(folder.glob("*.png")) for folder in sorted(maps_dir.iterdir()) if folder.is_dir()}
+
+
 def latest_run_dir(results_dir: Path = ANALYSIS_RESULTS_DIR) -> Path:
     """The most recent run folder that has scores (folders are named by timestamp)."""
 
@@ -217,22 +280,42 @@ def latest_run_dir(results_dir: Path = ANALYSIS_RESULTS_DIR) -> Path:
 
 
 def _write_config(run_dir: Path, config: dict[str, Any]) -> None:
-    (run_dir / "experiment_config.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    (run_dir / CONFIG_FILE).write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score a list of models on the official server.")
     parser.add_argument("--models", nargs="*", default=[], help="model names, e.g. biharmonic+distance gp")
+    parser.add_argument("--all-pairs", action="store_true", help="add every reconstruction + UQ pair")
+    parser.add_argument("--all-joint", action="store_true", help="add every joint method (e.g. gp)")
     parser.add_argument("--all-ml", action="store_true", help="add every ML method whose weights are here")
+    parser.add_argument("--all", action="store_true", help="all pairs, joint methods and available ML methods")
     parser.add_argument("--datasets", nargs="+", default=["topography"], choices=DATASET_NAMES)
     parser.add_argument("--no-calibration", action="store_true", help="don't apply the team std scales")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--maps", type=int, default=0, choices=[0, 1, 2, 3],
+                        help="error-map rows per mask kind (0 = none). They contain ground truth: "
+                             "look only, never train or tune on them")
+    parser.add_argument("--resume", type=Path, help="an earlier run folder to carry on in")
+    parser.add_argument("--no-submit", action="store_true", help="run and time the models without scoring")
+    parser.add_argument("--local-check", action="store_true",
+                        help="afterwards, run the local self-supervised check (non-ML models only)")
     args = parser.parse_args()
 
     names = list(args.models)
-    if args.all_ml:
-        names += [name for name in available_ml_methods() if name not in names]
-    score_models(names, args.datasets, use_calibration=not args.no_calibration, base_seed=args.seed)
+    if args.all_pairs or args.all:
+        names += all_pairs()
+    if args.all_joint or args.all:
+        names += list(JOINT_METHODS)
+    if args.all_ml or args.all:
+        names += available_ml_methods()
+    names = list(dict.fromkeys(names))   # drop repeats, keep the order
+    _, run_dir = score_models(names, args.datasets, use_calibration=not args.no_calibration,
+                              base_seed=args.seed, maps_per_group=args.maps, run_dir=args.resume,
+                              submit=not args.no_submit)
+    if args.local_check:
+        from .local_check import local_check
+        local_check(names, args.datasets, run_dir, base_seed=args.seed)
 
 
 if __name__ == "__main__":

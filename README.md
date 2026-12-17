@@ -48,6 +48,10 @@ How methods work, how to add one, and how calibration works:
 
 ## Notebook and data
 
+- To see how every method compares (accuracy, uncertainty and time, on
+  topography), open [`notebooks/04_method_comparison.ipynb`](notebooks/04_method_comparison.ipynb).
+  It loads our saved scores, so it runs without the server; to rerun everything:
+  `python -m trustfill.analysis.runner --all --maps 1 --local-check`.
 - To compare finished models on all 9 server metrics (overall, per mask kind and
   as one score), open [`notebooks/03_model_analysis.ipynb`](notebooks/03_model_analysis.ipynb)
   and list them in `MODELS`. For slow models run the same loop as a script:

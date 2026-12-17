@@ -22,6 +22,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .. import JOINT_METHODS
 from ..interface import MASK_KINDS
 from ..scoring import OFFICIAL_METRICS
 
@@ -96,3 +97,90 @@ def ranking(ratios: pd.DataFrame) -> pd.DataFrame:
     overall = ratios[ratios["group"] == "overall"].pivot(index="model", columns="dataset", values="score")
     overall["mean over datasets"] = overall.mean(axis=1)
     return overall.sort_values("mean over datasets")
+
+
+def model_family(model: str) -> str:
+    """The kind of method, for grouping and colouring: classical, Gaussian process, U-Net or U-FRIN."""
+
+    if "+" in model:
+        return "classical fill + std"
+    if model in JOINT_METHODS:
+        return "Gaussian process"
+    if "ufrin" in model:
+        return "U-FRIN"
+    return "U-Net"
+
+
+def metric_by_group(scores: pd.DataFrame, dataset: str, metric: str) -> pd.DataFrame:
+    """One raw metric for every model (rows) in every mask group (columns), on one dataset,
+    best overall first (for coverage_90, closest to 0.90 first)."""
+
+    rows = scores[scores["dataset"] == dataset]
+    table = rows.pivot(index="model", columns="group", values=metric)
+    table = table.reindex(columns=[group for group in GROUPS if group in table.columns])
+    # Sort by the metric's error (0 = perfect), which points the same way for every metric.
+    order = metric_errors(rows[rows["group"] == "overall"]).set_index("model")[metric]
+    return table.reindex(order.sort_values().index)
+
+
+def speed_table(scores: pd.DataFrame, dataset: str) -> pd.DataFrame:
+    """Each model's prediction time next to its main overall scores, on one dataset, best CRPS first.
+
+    seconds: time to predict the whole dataset on the machine that ran it (one
+    laptop; ML methods on its GPU when there is one). Compare orders of
+    magnitude, not small differences.
+    """
+
+    rows = scores[(scores["dataset"] == dataset) & (scores["group"] == "overall")].set_index("model")
+    table = pd.DataFrame({
+        "family": [model_family(model) for model in rows.index],
+        "seconds": rows["seconds"],
+        "seconds per image": rows["seconds"] / rows["n"],
+        "nrmse": rows["nrmse"],
+        "crps": rows["crps"],
+        "coverage_90": rows["coverage_90"],
+        "calib_error": rows["calib_error"],
+    }, index=rows.index)
+    return table.sort_values("crps")
+
+
+def best_by_group(scores: pd.DataFrame, dataset: str, ratios: pd.DataFrame | None = None) -> pd.DataFrame:
+    """For each mask group, which model does best on each of the main measures (one dataset).
+
+    Columns: the best mean (lowest nrmse), the best mean + std together (lowest
+    crps), the coverage closest to 0.90, the lowest calib_error, the highest
+    unc_err_corr and, if ratios are given, the best 9-metric score. Each cell
+    is "model (value)". This only lists the evidence; it doesn't make a choice.
+    """
+
+    rows = scores[scores["dataset"] == dataset]
+    errors = metric_errors(rows)
+    measures = [("best mean (nrmse)", "nrmse"), ("best mean + std (crps)", "crps"),
+                ("coverage closest to 0.90", "coverage_90"), ("lowest calib_error", "calib_error"),
+                ("highest unc_err_corr", "unc_err_corr")]
+    table = {}
+    for group in [g for g in GROUPS if g in set(rows["group"])]:
+        in_group = rows["group"] == group
+        cells = {}
+        for label, metric in measures:
+            best = errors[in_group][metric].idxmin()   # the smallest error is the best
+            cells[label] = f"{rows.loc[best, 'model']} ({rows.loc[best, metric]:.4g})"
+        if ratios is not None:
+            group_scores = ratios[(ratios["dataset"] == dataset) & (ratios["group"] == group)]
+            best = group_scores["score"].idxmin()
+            cells["best 9-metric score"] = f"{group_scores.loc[best, 'model']} ({group_scores.loc[best, 'score']:.3f})"
+        table[group] = cells
+    return pd.DataFrame(table).T
+
+
+def local_vs_server(scores: pd.DataFrame, local: pd.DataFrame, dataset: str) -> pd.DataFrame:
+    """Overall CRPS from the local self-supervised check next to the server's, for the models
+    that have both (one dataset). If the two rank the models alike, the local check can be
+    trusted for tuning without the server."""
+
+    server = scores[(scores["dataset"] == dataset) & (scores["group"] == "overall")].set_index("model")["crps"]
+    mine = local[(local["dataset"] == dataset) & (local["mask_kind"] == "overall")].set_index("model")["crps"]
+    both = pd.DataFrame({"local crps (2-fold)": mine, "server crps": server}).dropna()
+    both["local rank"] = both["local crps (2-fold)"].rank().astype(int)
+    both["server rank"] = both["server crps"].rank().astype(int)
+    return both.sort_values("server crps")

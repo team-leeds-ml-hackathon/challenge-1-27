@@ -15,7 +15,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 
 from ..scoring import OFFICIAL_METRICS
-from .tables import BETTER, GROUPS, overall_table, score_by_group
+from .tables import BETTER, GROUPS, metric_by_group, metric_errors, model_family, overall_table, score_by_group
 
 # A colour-blind-checked categorical palette, used in this order.
 MODEL_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -25,6 +25,11 @@ GRID = "#e5e5e5"
 # Better than the reference (blue), the same (grey), worse (red).
 RATIO_CMAP = LinearSegmentedColormap.from_list("ratio", ["#1d5fb0", "#9cc3f0", "#eeeeee", "#f3a3a3", "#c42b2c"])
 RATIO_LIMIT = 4.0   # colours stop getting stronger beyond 4x better or worse
+# For plots of many models: one colour per kind of method, from the same palette.
+FAMILY_COLOURS = {"classical fill + std": MODEL_COLOURS[0], "Gaussian process": MODEL_COLOURS[1],
+                  "U-Net": MODEL_COLOURS[2], "U-FRIN": MODEL_COLOURS[3]}
+# Light (best) to dark (4x the best's error or worse), for the raw-metric heatmaps.
+SHADES = LinearSegmentedColormap.from_list("shade", ["#f4f8fd", "#9dc8f7", "#338ced", "#0e3d7e"])
 
 
 def model_colours(models: list[str]) -> dict[str, str]:
@@ -178,4 +183,86 @@ def plot_ranking(ranking_table: pd.DataFrame, models: list[str], reference: str)
         _tidy(ax, "x")
     fig.suptitle(f"Overall score (mean error ratio to {reference} over 9 metrics; lower is better, "
                  "dashed = reference)", fontsize=11, color=TEXT)
+    return fig
+
+
+def plot_overview(scores: pd.DataFrame, dataset: str) -> Figure:
+    """Every model on one dataset, best CRPS at the top: how good is the mean (NRMSE), how good
+    are mean and std together (CRPS), and how long does it take (seconds per image, log scale).
+    Bars are coloured by the kind of method, so any number of models fits."""
+
+    rows = scores[(scores["dataset"] == dataset) & (scores["group"] == "overall")]
+    rows = rows.sort_values("crps", ascending=False)   # barh draws bottom-up: best ends at the top
+    y = np.arange(len(rows))
+    colours = [FAMILY_COLOURS[model_family(model)] for model in rows["model"]]
+    panels = [("nrmse", "Mean: how close is the fill?", "NRMSE (lower is better)"),
+              ("crps", "Mean and std together", "CRPS (lower is better)"),
+              ("per_image", "Time", "seconds per image (log scale)")]
+    rows = rows.assign(per_image=rows["seconds"] / rows["n"])
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 1.5 + 0.28 * len(rows)), sharey=True, constrained_layout=True)
+    for ax, (column, title, label) in zip(axes, panels):
+        values = rows[column].to_numpy(dtype=float)
+        ax.barh(y, values, height=0.7, color=colours, edgecolor="white", linewidth=1)
+        for yi, value in zip(y, values):
+            if np.isfinite(value):
+                text = f"{value:.2g}" if column == "per_image" else f"{value:.4f}"
+                ax.annotate(text, (value, yi), xytext=(3, 0), textcoords="offset points",
+                            va="center", fontsize=7, color=TEXT)
+        if column == "per_image":
+            ax.set_xscale("log")
+        ax.set_title(title, fontsize=10, color=TEXT, loc="left")
+        ax.set_xlabel(label, fontsize=8, color=TEXT_SECONDARY)
+        ax.margins(x=0.2)
+        _tidy(ax, "x")
+    axes[0].set_yticks(y, rows["model"])
+    handles = [plt.Rectangle((0, 0), 1, 1, color=colour) for colour in FAMILY_COLOURS.values()]
+    fig.legend(handles, list(FAMILY_COLOURS), loc="outside lower center", ncol=4, frameon=False, fontsize=9)
+    fig.suptitle(f"{dataset}: every method, best CRPS at the top", fontsize=12, color=TEXT)
+    return fig
+
+
+def plot_metric_heatmap(scores: pd.DataFrame, dataset: str, metric: str) -> Figure:
+    """One raw metric for every model (rows) in every mask kind (columns), on one dataset.
+
+    Each cell shows the value. The shade shows how far the model is from the
+    best one in that column (light = best, darkest = 4x the best's error or
+    more, using the metric's error as in tables.metric_errors); the best cell
+    is boxed. Works for any number of models.
+    """
+
+    table = metric_by_group(scores, dataset, metric)
+    rows = scores[scores["dataset"] == dataset]
+    errors = metric_errors(rows).pivot(index="model", columns="group", values=metric).reindex_like(table)
+    best = errors.min(axis=0)
+    shade = np.clip(np.log2(errors / best) / 2, 0, 1).to_numpy(dtype=float)
+
+    fig, ax = plt.subplots(figsize=(10, 1.2 + 0.32 * len(table)), constrained_layout=True)
+    ax.imshow(shade, cmap=SHADES, vmin=0, vmax=1, aspect="auto")
+    for (row, col), value in np.ndenumerate(table.to_numpy(dtype=float)):
+        label = "n/a" if not np.isfinite(value) else f"{value:.3g}"
+        ax.text(col, row, label, ha="center", va="center", fontsize=7,
+                color="white" if shade[row, col] > 0.6 else TEXT)
+        if errors.iloc[row, col] == best.iloc[col]:
+            ax.add_patch(plt.Rectangle((col - 0.45, row - 0.42), 0.9, 0.84, fill=False, edgecolor=TEXT, linewidth=1.5))
+    ax.axvline(table.shape[1] - 1.5, color="white", linewidth=3)   # sets "overall" apart
+    ax.set_xticks(range(table.shape[1]), [str(c).replace("_", "\n") for c in table.columns], fontsize=8)
+    ax.set_yticks(range(table.shape[0]), table.index, fontsize=8)
+    ax.tick_params(length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.set_title(f"{dataset}: {metric} per mask kind ({BETTER[metric]}; box = best, "
+                 "darker = further from the best)", fontsize=10, color=TEXT, loc="left")
+    return fig
+
+
+def show_error_maps(files: list, title: str) -> Figure:
+    """Show saved error-map images (PNG files from the server). They contain ground truth:
+    look at them, but never use them for training or tuning."""
+
+    fig, axes = plt.subplots(len(files), 1, figsize=(14, 7 * len(files)), squeeze=False, constrained_layout=True)
+    for ax, path in zip(axes.flat, files):
+        ax.imshow(plt.imread(path))
+        ax.set_axis_off()
+    fig.suptitle(f"{title} (error maps contain ground truth: inspection only)", fontsize=11, color=TEXT)
     return fig

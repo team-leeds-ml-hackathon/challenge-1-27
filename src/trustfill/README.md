@@ -44,9 +44,10 @@ src/trustfill/
 │   ├── download.py      fetches the weights from Hugging Face (team-leeds-ml-hackathon/trustfill-unets)
 │   └── template_ml.py
 ├── analysis/            compare finished models on the official server
-│   ├── runner.py        run and score a list of models; also a script
-│   ├── tables.py        metrics as errors, ratios to a reference, one score
-│   └── plots.py         the plots of notebooks/03_model_analysis.ipynb
+│   ├── runner.py        run, time and score a list of models (error maps optional, resumable); also a script
+│   ├── local_check.py   local self-supervised check of the non-ML models; also a script
+│   ├── tables.py        metrics as errors, ratios to a reference, one score; time, best per mask kind
+│   └── plots.py         the plots of notebooks 03 and 04
 ├── calibration/         offline calibration: one std scale per mask kind
 │   ├── samples.py       self-supervised samples (extra hidden pixels)
 │   ├── calibrate.py     fits the scales; run as a script
@@ -247,15 +248,28 @@ std. The notebook never runs the calibration; it only reads the JSON.
 ## Comparing models on the server
 
 `analysis/` runs any list of models (pairs such as `"biharmonic+distance"`,
-joint methods, ML methods) on one or more datasets, scores each on the
-official server (metrics only, never error maps) and saves the results in
-`results/model_analysis/<timestamp>/`. The notebook
-`notebooks/03_model_analysis.ipynb` plots them; for slow models run the
-loop as a script and load the run in the notebook with `RUN_NEW = False`:
+joint methods, ML methods) on one or more datasets, times each, scores it on
+the official server and saves the results in
+`results/model_analysis/<timestamp>/` (`official_scores.csv` has a `seconds`
+column). `notebooks/03_model_analysis.ipynb` compares a few chosen models in
+detail; `notebooks/04_method_comparison.ipynb` compares every method, for the
+judges, and by default loads the saved scores in
+`notebooks/comparison_results/` (metrics only, no images). For slow models run
+the loop as a script and load the run in a notebook:
 
 ```text
 python -m trustfill.analysis.runner --models biharmonic+baseline gp --all-ml --datasets topography
+python -m trustfill.analysis.runner --all --maps 1 --local-check        # every method, error maps, local check
+python -m trustfill.analysis.runner --all --resume results/model_analysis/<timestamp>   # carry on after a stop
 ```
+
+`--all` is every reconstruction + UQ pair (`--all-pairs`), every joint method
+(`--all-joint`) and every ML method whose weights are here (`--all-ml`).
+`--maps N` asks the server for N error-map rows per mask kind; **error maps
+contain ground truth: look only, never train or tune on them, never commit
+them.** `--local-check` then runs the local self-supervised check
+(`local_check.py`, non-ML models only) into the same folder; `--no-submit`
+runs and times the models without the server.
 
 The comparison score turns each of the 9 metrics into an error (0 = perfect),
 divides it by a reference model's error on the same dataset and mask kind, and
