@@ -30,6 +30,8 @@ src/trustfill/
 ├── ml/                  models trained beforehand (weights not in git)
 │   ├── residual_learning_unet_crps.py   UNet from residual_learning/ (chosen on CRPS)
 │   ├── residual_learning_unet_avg.py    the same UNet, chosen on the 9-metric average
+│   ├── direct_unet_crps.py   the non-residual UNet (mean predicted directly), chosen on CRPS
+│   ├── direct_unet_avg.py    the same direct UNet, chosen on the 9-metric average
 │   └── template_ml.py
 ├── calibration/         offline calibration: one std scale per mask kind
 │   ├── samples.py       self-supervised samples (extra hidden pixels)
