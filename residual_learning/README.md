@@ -74,6 +74,22 @@ epoch (75), so they differ only in the std scale k:
 Each one is in `models/<name>/`: `model.pt` (the weights, about 30 MB, not
 in git) and `calibration.json` (k and how it was chosen).
 
+## Two retrained variants (Daniel)
+
+Luke's recipe (residual, chosen on CRPS), changed in one thing each, trained on
+a laptop GPU with `experiments/daniel/train_queue.py`. Validation is the same 23
+real scans × 6 mask types:
+
+| Model | Change | k | Validation CRPS | Coverage at 90% |
+|---|---|---|---|---|
+| `residual_learning_unet_150ep` | 150 epochs instead of 75 | 1.06 | 0.0237 | 0.84 |
+| `residual_learning_unet_extra_data` | 71 extra thin-film AFM scans (training only) | 1.06 | 0.0239 | 0.85 |
+
+The extra scans are openly licensed (sources in
+`residual_learning_unet_extra_data.py`) and are downloaded by
+`experiments/daniel/add_extra_scans.py`; they are not in git. A re-run of
+Luke's recipe on the same machine gave 0.0241, so these gains are small.
+
 ## Options in `run_unet_training.py`
 
 | CONFIG | Choices |
