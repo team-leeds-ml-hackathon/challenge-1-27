@@ -34,6 +34,8 @@ src/trustfill/
 │   ├── direct_unet_avg.py    the same direct UNet, chosen on the 9-metric average
 │   ├── residual_learning_unet_150ep.py       the residual UNet trained for 150 epochs
 │   ├── residual_learning_unet_extra_data.py  the residual UNet with extra thin-film scans
+│   ├── residual_learning_unet_150ep_avg.py       the 150-epoch UNet, chosen on the 9-metric average
+│   ├── residual_learning_unet_extra_data_avg.py  the extra-data UNet, chosen on the 9-metric average
 │   └── template_ml.py
 ├── analysis/            compare finished models on the official server
 │   ├── runner.py        run and score a list of models; also a script
