@@ -15,8 +15,8 @@
 # commands.
 #
 # Override defaults with environment variables if needed, for example:
-#   UFRIN_RUN_NAME=seed1 SEED=1 sbatch run_train_ufrin_aire.sh
-#   TRUSTFILL_DATA_DIR=/some/other/data sbatch run_train_ufrin_aire.sh
+#   UFRIN_RUN_NAME=seed1 SEED=1 sbatch experiments/ufrin/run_train_ufrin_aire.sh
+#   TRUSTFILL_DATA_DIR=/some/other/data sbatch experiments/ufrin/run_train_ufrin_aire.sh
 
 set -eo pipefail
 
