@@ -1,12 +1,12 @@
 """
-utils.py: helpers the UNet code needs, so residual_learning/ works on its own.
+utils.py: helpers the UNet code needs, so unet_implementations/ works on its own.
 
     from utils import load_all, load_manifest, load_array, biharmonic_fill
     show_challenge_panel()          # notebook: every hackathon image in one panel
 
 The loaders and biharmonic_fill are copies of the ones in ../src/trustfill/
 (biharmonic_fill: reconstruct/biharmonic.py), kept
-here so nothing in residual_learning/ imports from outside the folder. If one is changed,
+here so nothing in unet_implementations/ imports from outside the folder. If one is changed,
 change the other too, so training and the classical methods use the same fill.
 """
 

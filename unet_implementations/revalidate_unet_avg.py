@@ -3,7 +3,9 @@ revalidate_unet_avg.py: re-chooses the epoch and std scale of a trained UNet
 run with the equally weighted 9-metric score (metrics.average_score) instead
 of CRPS alone. No retraining: the same training run, re-scored.
 
-Run: `python revalidate_unet_avg.py` from any folder (takes ~15 minutes).
+Run: `python revalidate_unet_avg.py` from any folder (takes ~15 minutes),
+or set CONFIG["select_on"] = "avg" in run_unet_training.py to run it right
+after training.
 
 Steps:
 1. rebuild the fixed validation samples of training (make_val_samples):
@@ -45,7 +47,7 @@ import torch
 import metrics
 from run_unet_training import make_val_samples, predict
 from training_samples import load_frames
-from unet_model import UNet, pick_device
+from unet_model import load_unet, pick_device
 
 UNET_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -67,15 +69,6 @@ def candidate_checkpoints(run_dir):
     if torch.load(best_path, map_location="cpu", weights_only=False)["epoch"] not in epochs:
         paths.append(best_path)
     return paths
-
-
-def load_unet(path, device):
-    """The (EMA) UNet saved at path, and the epoch it was saved at."""
-    # weights_only=False: the file also holds the CONFIG dict; it is our own file
-    checkpoint = torch.load(path, map_location=device, weights_only=False)
-    model = UNet(base_channels=checkpoint["config"]["base_channels"])
-    model.load_state_dict(checkpoint["state_dict"])
-    return model.to(device).eval(), checkpoint["epoch"]
 
 
 def main(cfg=CONFIG):
