@@ -4,7 +4,20 @@ pixels and give a std for each, scored with Gaussian CRPS / data range.
 
 Run: `python run_unet_training.py` from any folder (best from a terminal:
 the sample-making workers can be slow to start inside Jupyter).
-Edit the CONFIG block below to change the model size, epochs etc.
+Edit the CONFIG block below to change the model size, epochs etc. Two
+options choose which model a run makes:
+- residual    : True = mean = biharmonic pre-fill + a learned correction;
+                False = the UNet predicts the mean directly (same input and data)
+- select_on   : how the epoch and std scale are chosen
+                "crps" = lowest validation CRPS (results/<run_name>/)
+                "avg"  = also re-chosen on the 9-metric average score after
+                         training (revalidate_unet_avg.py), from the saved
+                         checkpoints, into results/<run_name>_avg/
+- save_to_models : True = copy the chosen model(s) into models/<name>/, where
+                the runners (and src/trustfill/ml/) load them:
+                residual -> residual_learning_unet_crps / _avg
+                direct   -> direct_unet_crps / _avg
+                An existing models/<name>/model.pt is never overwritten.
 
 Data (training_samples.py): every training frame (real 'train' scans and all
 challenge images, each in 4 flips) is used once per epoch, with a new random
@@ -47,6 +60,7 @@ scale is copied from the development run named in CONFIG["std_scale_from"].
 
 import json
 import os
+import shutil
 import time
 from multiprocessing import Pool
 
@@ -60,7 +74,7 @@ from masks import MASK_KINDS
 from training_samples import load_frames, make_sample
 from scipy.special import ndtr
 
-from unet_model import UNet, crps_loss, pick_device, samples_to_batch
+from unet_model import UNet, crps_loss, load_unet, pick_device, samples_to_batch
 
 UNET_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -75,6 +89,9 @@ CONFIG = {
 
     # Model
     "base_channels": 32,        # 32 = 7.8 M parameters; 64 = 31 M; 16 = 2 M
+    "residual": True,           # True: mean = pre-fill + correction; False: mean predicted directly
+    "select_on": "crps",        # "crps", or "avg" to also choose on the 9-metric average (see top)
+    "save_to_models": False,    # True: copy the chosen model(s) to models/<name>/ (see top)
 
     # Training
     "epochs": 75,               # passes over the training frames (each frame once per epoch)
@@ -208,10 +225,27 @@ def calibrate_std(samples, means, stds):
     return float(curve.loc[curve["val_crps"].idxmin(), "std_scale"]), curve
 
 
+def save_to_models(run_dir, model_name):
+    """
+    Copy a run's chosen model into models/<model_name>/ as model.pt and
+    calibration.json, the layout the runners load. Never overwrites a model.
+    """
+    model_dir = os.path.join(UNET_DIR, "models", model_name)
+    if os.path.exists(os.path.join(model_dir, "model.pt")):
+        print(f"Not copied: models/{model_name}/model.pt already exists (move it away first)")
+        return
+    os.makedirs(model_dir, exist_ok=True)
+    shutil.copy(os.path.join(run_dir, "best_model.pt"), os.path.join(model_dir, "model.pt"))
+    shutil.copy(os.path.join(run_dir, "calibration.json"), os.path.join(model_dir, "calibration.json"))
+    print(f"Copied {os.path.basename(run_dir)} to models/{model_name}/")
+
+
 # =============================================================================
 # Main
 # =============================================================================
 def main(cfg=CONFIG):
+    if cfg["select_on"] not in ("crps", "avg"):
+        raise ValueError(f"select_on must be 'crps' or 'avg', not {cfg['select_on']!r}")
     torch.manual_seed(cfg["seed"])
     rng = np.random.default_rng(cfg["seed"])
     device = pick_device()
@@ -246,10 +280,10 @@ def main(cfg=CONFIG):
     print(f"Frames: train {n_train}, train-eval {len(train_eval_samples)}, val {len(val_samples)}")
 
     # ---- Model, EMA copy, optimiser ----
-    model = UNet(base_channels=cfg["base_channels"]).to(device)
+    model = UNet(base_channels=cfg["base_channels"], residual=cfg["residual"]).to(device)
     ema_model = AveragedModel(model, multi_avg_fn=get_ema_multi_avg_fn(cfg["ema_decay"]))
     n_params = sum(p.numel() for p in model.parameters())
-    print(f"UNet with {n_params / 1e6:.2f} M parameters")
+    print(f"UNet with {n_params / 1e6:.2f} M parameters, residual={cfg['residual']}")
 
     # Adam adjusts each weight using a running estimate of its gradient;
     # lr sets the step size. Cosine schedule: lr decays smoothly from lr to
@@ -340,8 +374,7 @@ def main(cfg=CONFIG):
             calibration = {**json.load(f), "copied_from": cfg["std_scale_from"]}
     else:
         # The best (EMA) model on the validation scans
-        best = UNet(base_channels=cfg["base_channels"]).to(device)
-        best.load_state_dict(torch.load(os.path.join(out_dir, "best_model.pt"), map_location=device)["state_dict"])
+        best, _ = load_unet(os.path.join(out_dir, "best_model.pt"), device)
         means, stds = predict(best, val_samples, cfg, device)
         std_scale, curve = calibrate_std(val_samples, means, stds)
         curve.to_csv(os.path.join(out_dir, "calibration_curve.csv"), index=False)
@@ -381,6 +414,19 @@ def main(cfg=CONFIG):
         json.dump({**cfg, "n_train_frames": n_train, "n_val_frames": len(val_samples),
                    "best_val_crps": best_val if val_samples else None}, f, indent=2)
     print(f"\nSaved results to {out_dir}")
+
+    # ---- Optional: re-choose the epoch and std scale on the 9-metric average ----
+    if cfg["select_on"] == "avg" and not cfg["final"]:
+        import revalidate_unet_avg      # imported here, not at the top: it imports this file
+        revalidate_unet_avg.main({**revalidate_unet_avg.CONFIG,
+                                  "run_name": cfg["run_name"], "out_name": cfg["run_name"] + "_avg"})
+
+    # ---- Optional: copy the chosen model(s) to models/, where the runners load them ----
+    if cfg["save_to_models"] and not cfg["final"]:
+        prefix = "residual_learning_unet" if cfg["residual"] else "direct_unet"
+        save_to_models(out_dir, prefix + "_crps")
+        if cfg["select_on"] == "avg":
+            save_to_models(out_dir + "_avg", prefix + "_avg")
     return ema_model, pd.DataFrame(history)
 
 
