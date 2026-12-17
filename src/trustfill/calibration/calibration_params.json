@@ -138,6 +138,262 @@
       ],
       "seed": 0,
       "generated_at": "2026-12-16T00:25:13+00:00"
+    },
+    "harmonic+baseline": {
+      "scale_per_kind": {
+        "scan_lines": 0.275448923285871,
+        "random_lines": 0.1766979885229289,
+        "lakes": 0.5836776586739083,
+        "blobs": 0.3006771433822536,
+        "dropped_pixels": 0.1503112204695092,
+        "cutoff": 0.9371026944602158
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-17T11:02:04+00:00"
+    },
+    "harmonic+disagreement": {
+      "scale_per_kind": {
+        "scan_lines": 1.5068474201759199,
+        "random_lines": 0.890976412425593,
+        "lakes": 2.787882090089819,
+        "blobs": 1.4232750317403504,
+        "dropped_pixels": 0.7307659754519402,
+        "cutoff": 5.656866569815486
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-17T11:02:44+00:00"
+    },
+    "harmonic+distance": {
+      "scale_per_kind": {
+        "scan_lines": 0.5668801316232747,
+        "random_lines": 0.3683248210276338,
+        "lakes": 1.047392819345743,
+        "blobs": 0.591669910807473,
+        "dropped_pixels": 0.3172682986753334,
+        "cutoff": 1.1848416913830622
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-17T11:03:16+00:00"
+    },
+    "harmonic+roughness": {
+      "scale_per_kind": {
+        "scan_lines": 0.2429645643925746,
+        "random_lines": 0.14736654388259557,
+        "lakes": 0.5606337027737741,
+        "blobs": 0.2677993346988285,
+        "dropped_pixels": 0.12495809632148688,
+        "cutoff": 0.9309120519966733
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-17T11:03:44+00:00"
+    },
+    "telea+baseline": {
+      "scale_per_kind": {
+        "scan_lines": 0.3100336835152114,
+        "random_lines": 0.2200206646708652,
+        "lakes": 0.6594477835284079,
+        "blobs": 0.35091196474922953,
+        "dropped_pixels": 0.21497999325617084,
+        "cutoff": 1.1109996833061166
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-17T11:03:57+00:00"
+    },
+    "telea+disagreement": {
+      "scale_per_kind": {
+        "scan_lines": 1.7780295069666363,
+        "random_lines": 1.1128312644889713,
+        "lakes": 4.541579807787698,
+        "blobs": 1.9815664262427823,
+        "dropped_pixels": 1.047971911028135,
+        "cutoff": 11.060243274459777
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-17T11:04:20+00:00"
+    },
+    "telea+distance": {
+      "scale_per_kind": {
+        "scan_lines": 0.6507893099679057,
+        "random_lines": 0.46951195935570905,
+        "lakes": 1.168179898893512,
+        "blobs": 0.7050552717757683,
+        "dropped_pixels": 0.4635902793412743,
+        "cutoff": 1.3530164879571183
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-17T11:04:35+00:00"
+    },
+    "telea+roughness": {
+      "scale_per_kind": {
+        "scan_lines": 0.2693083685293698,
+        "random_lines": 0.18383126349422468,
+        "lakes": 0.6066722415449546,
+        "blobs": 0.3054286117629799,
+        "dropped_pixels": 0.17988979499203622,
+        "cutoff": 1.079861789716415
+      },
+      "n_pixels_per_kind": {
+        "scan_lines": 1886159,
+        "random_lines": 308945,
+        "lakes": 175944,
+        "blobs": 75438,
+        "dropped_pixels": 1124032,
+        "cutoff": 986650
+      },
+      "n_samples_per_kind": {
+        "scan_lines": 72,
+        "random_lines": 72,
+        "lakes": 72,
+        "blobs": 72,
+        "dropped_pixels": 72,
+        "cutoff": 61
+      },
+      "datasets": [
+        "afm_height",
+        "topography"
+      ],
+      "seed": 0,
+      "generated_at": "2026-12-17T11:04:50+00:00"
     }
   }
 }

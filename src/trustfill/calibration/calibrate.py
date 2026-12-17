@@ -158,7 +158,12 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Fit one std scale per mask kind for each method.")
     parser.add_argument("--datasets", nargs="+", default=DEFAULT_DATASETS, help="Datasets to calibrate on.")
-    parser.add_argument("--reconstructor", default="biharmonic", help="Reconstruction method for the UQ methods.")
+    parser.add_argument(
+        "--reconstructors",
+        nargs="+",
+        default=sorted(RECONSTRUCTORS),
+        help="Reconstruction methods to pair with each UQ method.",
+    )
     parser.add_argument("--uq", nargs="*", default=sorted(UQ_METHODS), help="UQ methods to calibrate.")
     parser.add_argument("--joint", nargs="*", default=sorted(JOINT_METHODS), help="Joint methods to calibrate.")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Random seed for the samples.")
@@ -173,10 +178,12 @@ def main() -> None:
             )
 
     # Every method to calibrate, as (name, predictor).
-    methods: list[tuple[str, Callable[..., Prediction]]] = []
-    for uq_name in args.uq:
-        name = f"{args.reconstructor}+{uq_name}"
-        methods.append((name, pair(RECONSTRUCTORS[args.reconstructor], UQ_METHODS[uq_name])))
+        # Every method to calibrate, as (name, predictor).
+    methods = []
+    for rec_name in args.reconstructors:
+        for uq_name in args.uq:
+            methods.append((f"{rec_name}+{uq_name}",
+                            pair(RECONSTRUCTORS[rec_name], UQ_METHODS[uq_name])))
     for joint_name in args.joint:
         methods.append((joint_name, JOINT_METHODS[joint_name]))
 
