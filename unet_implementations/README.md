@@ -112,7 +112,7 @@ Model names: `residual_learning_unet_crps` / `_avg` and `direct_unet_crps` / `_a
 | `metrics.py`, `revalidate_unet_avg.py` | the 9 metrics and the re-validation |
 | `unet_runner.py`, `residual_learning_unet_*.py`, `direct_unet_*.py` | prediction for the pipeline |
 | `pipeline.ipynb` | the whole pipeline, step by step |
-| `compare_unets.ipynb` | residual vs direct, then the winner vs the final model (server cell off by default) |
+| `compare_unets.ipynb` | residual vs direct on the validation scans |
 
 ## Datasets used
 
