@@ -1,0 +1,30 @@
+{
+  "std_scale": 1.3348398541700341,
+  "epoch": 150,
+  "from_run": "daniel_B_150_epochs",
+  "from_checkpoint": "checkpoints/epoch_150.pt",
+  "selected_on": "metrics.average_score (9 metrics, equal weight, vs biharmonic + constant std)",
+  "average_score": 0.7396123192889603,
+  "model_metrics": {
+    "nrmse": 0.044871222945816476,
+    "nmae": 0.03223999314308527,
+    "psnr": 31.757534593258796,
+    "ssim": 0.8399182262336499,
+    "pearson": 0.8419098380529199,
+    "crps": 0.023910932932903837,
+    "calib_error": 0.10232047335102366,
+    "coverage_90": 0.8938343979514122,
+    "unc_err_corr": 0.2986208244881127
+  },
+  "reference_metrics": {
+    "nrmse": 0.055522659782134574,
+    "nmae": 0.04018492388519097,
+    "psnr": 31.21790215891889,
+    "ssim": 0.8323918532215759,
+    "pearson": 0.8109179664438034,
+    "crps": 0.03757588115102677,
+    "calib_error": 0.20932006592643368,
+    "coverage_90": 0.8795320454221707,
+    "unc_err_corr": 0.0
+  }
+}
