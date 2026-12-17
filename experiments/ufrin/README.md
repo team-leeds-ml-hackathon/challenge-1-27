@@ -77,7 +77,7 @@ metrics and analysis scripts.
 ## Results, limitations and next steps
 
 The saved topography comparison
-([notebook 04](../../notebooks/04_method_comparison.ipynb); raw rows:
+([notebook 03](../../notebooks/03_method_comparison.ipynb); raw rows:
 [`official_scores.csv`](../../notebooks/comparison_results/topography_2026-12-17/official_scores.csv))
 separates the mean from the uncertainty clearly:
 

@@ -7,6 +7,7 @@ gives each one a name (its "method ID"). See src/trustfill/README.md.
 from .joint.gp import predict as gp_predict
 from .ml.direct_unet_avg import predict as direct_unet_avg_predict
 from .ml.direct_unet_crps import predict as direct_unet_crps_predict
+from .ml.mask_specific import predict as mask_specific_predict
 from .ml.residual_learning_unet_150ep import predict as residual_learning_unet_150ep_predict
 from .ml.residual_learning_unet_150ep_avg import predict as residual_learning_unet_150ep_avg_predict
 from .ml.residual_learning_unet_avg import predict as residual_learning_unet_avg_predict
@@ -72,4 +73,5 @@ ML_METHODS = {
     "residual_learning_unet_extra_data_avg": residual_learning_unet_extra_data_avg_predict,
     "residual_learning_unet_synthetic_data": residual_learning_unet_synthetic_data_predict,
     "residual_learning_unet_synthetic_data_avg": residual_learning_unet_synthetic_data_avg_predict,
+    "mask_specific": mask_specific_predict,   # a different model per mask kind
 }

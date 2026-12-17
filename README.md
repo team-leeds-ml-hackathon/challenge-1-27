@@ -18,7 +18,7 @@ analysis that compares every method.
 - **Main development notebook:**
   [`notebooks/01_dev_pipeline.ipynb`](notebooks/01_dev_pipeline.ipynb)
 - **Comparison of every method:**
-  [`notebooks/04_method_comparison.ipynb`](notebooks/04_method_comparison.ipynb)
+  [`notebooks/03_method_comparison.ipynb`](notebooks/03_method_comparison.ipynb)
 
 ## Contents
 
@@ -85,12 +85,19 @@ for training or tuning.
 ## Results at a glance
 
 The saved topography comparison (32 methods, official server scores; see
-[notebook 04](notebooks/04_method_comparison.ipynb) and
+[notebook 03](notebooks/03_method_comparison.ipynb) and
 [`official_scores.csv`](notebooks/comparison_results/topography_2026-12-17/official_scores.csv))
 gives:
 
 - **Best 9-metric score:** `residual_learning_unet_synthetic_data`, 0.731
   (lower is better; 1.0 = `biharmonic+baseline`).
+- **Best CRPS and best NRMSE (the "overall winner" in notebook 03):**
+  `residual_learning_unet_150ep` (CRPS 0.0222, NRMSE 0.0419).
+- **Mask-specific method (notebook 04):** a different model per mask kind, chosen
+  from the saved run's uncertainty metrics. It keeps accuracy and structure
+  within about 2 %, and changes calibration error from 0.090 to 0.067 and
+  `coverage_90` from 0.882 to 0.913. The models were selected on the same saved
+  scores, so this estimate is slightly optimistic.
 - **Winner of each mask kind** (lowest mean rank over the nine metrics, every
   metric weighted equally):
 
@@ -103,12 +110,16 @@ gives:
 | `dropped_pixels` | `kriging+disagreement` |
 | `cutoff` | `residual_learning_unet_150ep` |
 
+Notebook 03 leaves kriging out of its narrative because it is essentially
+Gaussian-process interpolation; the table above is from the full 32-method saved
+run.
+
 The residual U-Net family is strongest on the mean; the Gaussian process wins
 scan lines and has the lowest calibration error; U-FRIN has the best
 uncertainty-error correlation but the weakest mean among the learned models.
 See [Methods in the pipeline](#methods-in-the-pipeline) for the method names and
-[notebook 04](notebooks/04_method_comparison.ipynb) for the full tables and
-winner plots.
+[notebook 03](notebooks/03_method_comparison.ipynb) for the step-by-step
+comparison.
 
 ## Quick start
 
@@ -258,7 +269,7 @@ out in [`CLAUDE.md`](CLAUDE.md); U-FRIN is currently the only one present.
 
 | Path | What it does |
 |---|---|
-| [`notebooks/`](notebooks/) | Shared notebooks; `comparison_results/` stores the saved scores used by notebook 04 |
+| [`notebooks/`](notebooks/) | Shared notebooks; `comparison_results/` stores the saved scores used by notebook 03 |
 | [`supplied_materials/`](supplied_materials/) | The organisers' brief, example notebook, mask image and scoring client — do not edit |
 | [`tests/`](tests/) | `pytest` checks for methods, the pipeline, scoring, calibration, the weight downloader and U-FRIN |
 | [`notes/`](notes/) | Meeting notes and experiment records |
@@ -274,8 +285,8 @@ weights, checkpoints or error maps.
 |---|---|
 | Understand the challenge | [`supplied_materials/Introduction.md`](supplied_materials/Introduction.md) and [`supplied_materials/1.27_README.md`](supplied_materials/1.27_README.md) |
 | Run a method end to end | [`notebooks/01_dev_pipeline.ipynb`](notebooks/01_dev_pipeline.ipynb) |
-| Compare every method | [`notebooks/04_method_comparison.ipynb`](notebooks/04_method_comparison.ipynb) |
-| Compare finished models on all nine metrics | [`notebooks/03_model_analysis.ipynb`](notebooks/03_model_analysis.ipynb) |
+| See how we got to our methods (classical vs Gaussian process, then the U-Nets) | [`notebooks/03_method_comparison.ipynb`](notebooks/03_method_comparison.ipynb) |
+| Compare the mask-specific method with the best single model | [`notebooks/04_mask_specific_vs_best.ipynb`](notebooks/04_mask_specific_vs_best.ipynb) |
 | Inspect the Gaussian process | [`notebooks/02_gp_analysis.ipynb`](notebooks/02_gp_analysis.ipynb) and [`src/trustfill/joint/gp.py`](src/trustfill/joint/gp.py) |
 | Add a reconstruction method | Copy [`src/trustfill/reconstruct/template_reconstruct.py`](src/trustfill/reconstruct/template_reconstruct.py), then register it in [`src/trustfill/__init__.py`](src/trustfill/__init__.py) |
 | Add an uncertainty method | Copy [`src/trustfill/uq/template_uq.py`](src/trustfill/uq/template_uq.py) and register it |
@@ -336,6 +347,7 @@ tables.
 | `residual_learning_unet_synthetic_data_avg` | Synthetic-data U-Net, std scale chosen on the nine-metric average |
 | `direct_unet_crps` | Direct U-Net (mean predicted directly), chosen on CRPS |
 | `direct_unet_avg` | Direct U-Net, chosen on the nine-metric average |
+| `mask_specific` | A different model per mask kind: `gp` for `scan_lines` and `dropped_pixels`, selected residual U-Nets for the other four (notebook 04) |
 
 **U-FRIN's current status.** In the saved topography comparison, U-FRIN has the
 best `unc_err_corr` and second-best `calib_error`, but it is the weakest learned
@@ -435,13 +447,13 @@ check to compare methods while developing.
 |---|---|
 | [`01_dev_pipeline.ipynb`](notebooks/01_dev_pipeline.ipynb) | Choose methods, run them on a dataset, run the local check and optionally submit to the official server |
 | [`02_gp_analysis.ipynb`](notebooks/02_gp_analysis.ipynb) | Explore the Gaussian process, its scores per mask kind and example fills |
-| [`03_model_analysis.ipynb`](notebooks/03_model_analysis.ipynb) | Compare a chosen list of finished models on all nine server metrics |
-| [`04_method_comparison.ipynb`](notebooks/04_method_comparison.ipynb) | Compare every method on accuracy, uncertainty and time; loads saved scores by default |
+| [`03_method_comparison.ipynb`](notebooks/03_method_comparison.ipynb) | Part 1: the classical methods vs the Gaussian process; Part 2: the U-Nets, one design choice at a time; loads saved scores by default |
+| [`04_mask_specific_vs_best.ipynb`](notebooks/04_mask_specific_vs_best.ipynb) | Compare the mask-specific method (a different model per mask kind) with the best single model |
 | [`unet_implementations/pipeline.ipynb`](unet_implementations/pipeline.ipynb) | See the U-Net data and training pipeline with plots |
 | [`unet_implementations/compare_unets.ipynb`](unet_implementations/compare_unets.ipynb) | Compare residual and direct U-Nets |
 | [`supplied_materials/inpainting_scan_prediction.ipynb`](supplied_materials/inpainting_scan_prediction.ipynb) | The organisers' example notebook (reference only; do not edit) |
 
-Notebook 04 loads the saved topography scores in
+Notebook 03 loads the saved topography scores in
 [`notebooks/comparison_results/`](notebooks/comparison_results/) and therefore
 runs without the server. To rerun every method and regenerate the comparison:
 
