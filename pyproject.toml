@@ -22,6 +22,7 @@ dependencies = [
     "opencv-python-headless==5.1.0.95",  # Telea and Navier-Stokes inpainting (reconstruct/telea.py)
     "pandas==3.1.2",
     "gradio_client==2.7.2",  # talks to the scoring server
+    "huggingface_hub==2.7.0",  # downloads the trained models' weights (trustfill.ml.download)
 ]
 
 [project.optional-dependencies]

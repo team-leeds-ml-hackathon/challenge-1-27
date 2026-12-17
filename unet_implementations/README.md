@@ -95,11 +95,16 @@ real scans × 6 mask types:
 | `residual_learning_unet_extra_data` | 71 extra thin-film AFM scans (training only) | 1.06 | 0.0239 | 0.85 |
 | `residual_learning_unet_150ep_avg` | as `_150ep`, k chosen on the 9-metric average | 1.33 | 0.0239 | 0.89 |
 | `residual_learning_unet_extra_data_avg` | as `_extra_data`, k chosen on the 9-metric average | 1.33 | 0.0242 | 0.90 |
+| `residual_learning_unet_synthetic_data` | 74 synthetic AFM images by Priyanga Gnanasekar (training only) | 1.06 | 0.0239 | 0.87 |
+| `residual_learning_unet_synthetic_data_avg` | as `_synthetic_data`, k chosen on the 9-metric average | 1.19 | 0.0240 | 0.90 |
 
 The extra scans are openly licensed (sources in
 `residual_learning_unet_extra_data.py`) and are downloaded by
 `experiments/daniel/add_extra_scans.py`; they are not in git. A re-run of
 Luke's recipe on the same machine gave 0.0241, so these gains are small.
+
+The synthetic images (added by `experiments/daniel/add_fake_scans.py`, not in git) imitate
+the Cardiff diamond scans; 26 of the 100 were left out because they carry validation-scan names.
 
 The `_avg` versions were made like Luke's `residual_learning_unet_avg`, with
 `revalidate_unet_avg.py` (no retraining). The re-validation picked the same epoch
