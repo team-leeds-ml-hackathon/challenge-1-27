@@ -3,21 +3,24 @@ unet_model.py: the UNet that fills in missing pixels and gives a std for each.
 
     from unet_model import UNet, pick_device, samples_to_batch, crps_loss
     device = pick_device()                              # Apple GPU (mps), else CUDA, else CPU
-    model = UNet(base_channels=32).to(device)
+    model = UNet(base_channels=32, residual=True).to(device)
     x, target, loss_mask, data_range = samples_to_batch(samples, device)   # from training_samples.py
     mean, std = model(x)
     loss = crps_loss(mean, std, target, loss_mask, data_range)
+    model, epoch = load_unet("results/unet_main/best_model.pt", device)   # a saved model
 
 From Luke Thomas, https://github.com/Luke-R-Thomas/SimAFM-Unet
 (unet/unet_model.py), itself based on uygarkurt/UNet-PyTorch.
 
 Changes:
 1. Two input channels: pre-filled image and mask.
-2. Two output channels: mean = prefill + delta (known pixels kept), std = softplus(s) + floor.
+2. Two output channels: mean and std = softplus(s) + floor (known pixels kept).
+   residual=True: mean = prefill + delta (the UNet learns a correction);
+   residual=False: mean = the UNet's output directly (same input, no shortcut).
 3. GroupNorm after every convolution.
 4. Loss: Gaussian CRPS / data range.
 5. base_channels 32 by default.
-6. pick_device and samples_to_batch added.
+6. pick_device, samples_to_batch and load_unet added.
 
 Input size: the image is halved 4 times, so H and W must be divisible by
 2**4 = 16. The 256 x 256 crops go 256 -> 128 -> 64 -> 32 -> 16.
@@ -124,9 +127,10 @@ class UpSample(nn.Module):
 # The U-Net
 # =============================================================================
 class UNet(nn.Module):
-    def __init__(self, base_channels=CONFIG["base_channels"]):
+    def __init__(self, base_channels=CONFIG["base_channels"], residual=True):
         super().__init__()
         c = base_channels
+        self.residual = residual        # True: mean = prefill + delta; False: mean = output
 
         # ---- Encoder: double the channels, halve the image size ----
         self.down_convolution_1 = DownSample(2, c)               # 256 -> 128 (2 inputs: prefill, mask)
@@ -143,7 +147,7 @@ class UNet(nn.Module):
         self.up_convolution_3 = UpSample(c * 4, c * 2)            # 64  -> 128
         self.up_convolution_4 = UpSample(c * 2, c)                # 128 -> 256
 
-        # ---- Output: 1x1 convolution to 2 maps per pixel (delta, s) ----
+        # ---- Output: 1x1 convolution to 2 maps per pixel (delta or mean, s) ----
         self.out = nn.Conv2d(c, 2, kernel_size=1)
 
     def forward(self, x):
@@ -169,13 +173,29 @@ class UNet(nn.Module):
         up_4 = self.up_convolution_4(up_3, down_1)
 
         out = self.out(up_4)                       # (B, 2, H, W)
-        delta, s = out[:, 0:1], out[:, 1:2]
+        first, s = out[:, 0:1], out[:, 1:2]
 
-        # mean = prefill + delta on missing pixels; measured pixels stay exactly as given
-        mean = torch.where(missing, prefill + delta, prefill)
+        # residual: mean = prefill + delta; direct: mean = the output itself.
+        # Either way, measured pixels stay exactly as given.
+        filled = prefill + first if self.residual else first
+        mean = torch.where(missing, filled, prefill)
         # std = softplus(s) + floor, always positive (the uncertainty array)
         std = F.softplus(s) + CONFIG["std_floor"]
         return mean, std
+
+
+def load_unet(path, device):
+    """
+    A saved UNet (best_model.pt, a checkpoint or model.pt), rebuilt from the
+    CONFIG saved with it, and the epoch it was saved at. Models saved before
+    the residual option existed are residual.
+    """
+    # weights_only=False: the file also holds the CONFIG dict; it is our own file
+    checkpoint = torch.load(path, map_location=device, weights_only=False)
+    cfg = checkpoint["config"]
+    model = UNet(base_channels=cfg["base_channels"], residual=cfg.get("residual", True))
+    model.load_state_dict(checkpoint["state_dict"])
+    return model.to(device).eval(), checkpoint["epoch"]
 
 
 # =============================================================================
@@ -241,10 +261,11 @@ def crps_loss(mean, std, target, loss_mask, data_range):
 
 if __name__ == "__main__":
     # Quick check: a fake batch of 2 images goes in, mean and std of the same size come out
-    model = UNet()
     x = torch.rand(2, 2, 256, 256)
     x[:, 1] = (x[:, 1] > 0.7).float()
-    mean, std = model(x)
-    n_params = sum(p.numel() for p in model.parameters())
-    print(f"in {tuple(x.shape)} -> mean {tuple(mean.shape)}, std {tuple(std.shape)}, "
-          f"{n_params / 1e6:.1f} M parameters")
+    for residual in [True, False]:
+        model = UNet(residual=residual)
+        mean, std = model(x)
+        n_params = sum(p.numel() for p in model.parameters())
+        print(f"residual={residual}: in {tuple(x.shape)} -> mean {tuple(mean.shape)}, "
+              f"std {tuple(std.shape)}, {n_params / 1e6:.1f} M parameters")

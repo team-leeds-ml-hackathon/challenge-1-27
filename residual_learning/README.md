@@ -73,14 +73,25 @@ epoch (75), so they differ only in the std scale k:
 Each one is in `models/<name>/`: `model.pt` (the weights, about 30 MB, not
 in git) and `calibration.json` (k and how it was chosen).
 
+## Options in `run_unet_training.py`
+
+| CONFIG | Choices |
+|---|---|
+| `residual` | `True`: mean = pre-fill + correction; `False`: the mean is predicted directly (same input and data) |
+| `select_on` | `"crps"`, or `"avg"` to also re-validate on the 9 metrics after training (`results/<run>_avg/`) |
+| `save_to_models` | `True`: copy the chosen model(s) to `models/<name>/` (never overwrites) |
+
+Model names: `residual_learning_unet_crps` / `_avg` and `direct_unet_crps` / `_avg`.
+
 ## Where they are called
 
-- **This folder**: `residual_learning_unet_crps.py` and
-  `residual_learning_unet_avg.py`. Each has `predict(masked_image, mask,
-  info=...)`, which returns one mean array and one std array for one image,
-  like the Gaussian process.
+- **This folder**: one file per model name (e.g.
+  `residual_learning_unet_crps.py`), sharing `unet_runner.py`. Each has
+  `predict(masked_image, mask, info=...)`, which returns one mean array and
+  one std array for one image, like the Gaussian process.
 - **The team pipeline**: `src/trustfill/ml/` links to them, and they are
-  registered in `trustfill.ML_METHODS` under the same two names.
+  registered in `trustfill.ML_METHODS` under the same names (a model without
+  `models/<name>/model.pt` is skipped).
 - **The team notebook** (`notebooks/01_dev_pipeline.ipynb`): put the names in
   `SELECTED_ML_METHODS`, and in `SUBMIT_METHODS` to score them. They already
   scale their own std, so the team calibration leaves them alone.
@@ -94,10 +105,10 @@ in git) and `calibration.json` (k and how it was chosen).
 | `data.py`, `utils.py` | load and level the scans; biharmonic fill, plotting helpers |
 | `masks.py` | random masks of the 6 challenge types |
 | `training_samples.py` | flips, crop, 0-1 scaling, mask and pre-fill |
-| `unet_model.py` | the UNet and the CRPS loss |
+| `unet_model.py` | the UNet (residual or direct), the CRPS loss and `load_unet` |
 | `run_unet_training.py` | training (writes `results/<run>/`, not in git) |
 | `metrics.py`, `revalidate_unet_avg.py` | the 9 metrics and the re-validation |
-| `residual_learning_unet_crps.py`, `residual_learning_unet_avg.py` | prediction for the pipeline |
+| `unet_runner.py`, `residual_learning_unet_*.py`, `direct_unet_*.py` | prediction for the pipeline |
 | `pipeline.ipynb` | the whole pipeline, step by step |
 
 ## Datasets used
