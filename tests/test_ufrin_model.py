@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import unittest
 
-import torch
+import pytest
+
+torch = pytest.importorskip("torch")
 
 from experiments.ufrin.losses import masked_beta_nll
 from experiments.ufrin.model import FFC, UFRIN, UFRINConfig, coarse_fill

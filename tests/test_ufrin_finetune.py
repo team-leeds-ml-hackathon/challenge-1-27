@@ -10,7 +10,9 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-import torch
+import pytest
+
+torch = pytest.importorskip("torch")
 
 from experiments.ufrin.data import ExternalRecord, make_external_eval_samples
 from experiments.ufrin.finetune import FineTuneSettings, fine_tune_external

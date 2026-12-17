@@ -5,6 +5,9 @@ from __future__ import annotations
 import unittest
 
 import numpy as np
+import pytest
+
+pytest.importorskip("torch")
 
 from experiments.ufrin.reliability_analysis import (
     _fusion_prediction,

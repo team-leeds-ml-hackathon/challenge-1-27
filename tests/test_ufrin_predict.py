@@ -10,7 +10,9 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-import torch
+import pytest
+
+torch = pytest.importorskip("torch")
 
 from experiments.ufrin.model import UFRIN, UFRINConfig
 from experiments.ufrin.predict import load_predictor

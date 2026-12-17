@@ -10,6 +10,19 @@ The training data are external AFM height maps (afMLevel and Rajan2025-TiSe2).
 The `afm_height` and `topography` challenge images are used for self-supervised
 evaluation, not phase-1 training.
 
+### Training data sources and licences
+
+- **afMLevel**: [afMLevel dataset](https://huggingface.co/datasets/Heath-AFM-Lab/afMLevel-data)
+  (training/levelled split), [code](https://github.com/mayatek1/afMLevel),
+  [dataset DOI](https://doi.org/10.57967/hf/11026). The dataset is released
+  under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the
+  afMLevel code is BSD-3-Clause.
+- **Rajan2025-TiSe2**: *Substrate pre-sputtering for layer-by-layer van der
+  Waals epitaxy of 2D materials* (University of St Andrews, 2025),
+  [dataset DOI](https://doi.org/10.17630/77f4c81e-a814-46a5-9623-241873b4c603),
+  [paper DOI](https://doi.org/10.1063/5.0283971). The dataset is released under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Files
 
 - `data.py` — external manifest loading, parent/duplicate grouping, official
@@ -116,7 +129,7 @@ check that matters is the one inside the GPU job.
 
 ```bash
 cd ~/trust-the-fill       # or wherever you uploaded the code
-sbatch run_train_ufrin_aire.sh
+sbatch experiments/ufrin/run_train_ufrin_aire.sh
 ```
 
 The job defaults to 120 epochs, batch size 8, one GPU, four CPU cores, and
@@ -131,9 +144,9 @@ The job defaults to 120 epochs, batch size 8, one GPU, four CPU cores, and
 Useful overrides:
 
 ```bash
-UFRIN_RUN_NAME=seed1 SEED=1 sbatch run_train_ufrin_aire.sh
-TRUSTFILL_DATA_DIR=/mnt/scratch/users/$USER/trustfill/data sbatch run_train_ufrin_aire.sh
-UFRIN_EPOCHS=60 sbatch run_train_ufrin_aire.sh
+UFRIN_RUN_NAME=seed1 SEED=1 sbatch experiments/ufrin/run_train_ufrin_aire.sh
+TRUSTFILL_DATA_DIR=/mnt/scratch/users/$USER/trustfill/data sbatch experiments/ufrin/run_train_ufrin_aire.sh
+UFRIN_EPOCHS=60 sbatch experiments/ufrin/run_train_ufrin_aire.sh
 ```
 
 The default `UFRIN_RUN_NAME` is `seed${SEED:-0}`. Check progress with:
