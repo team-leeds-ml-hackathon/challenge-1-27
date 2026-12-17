@@ -28,7 +28,7 @@ src/trustfill/
 │   ├── template_joint.py
 │   └── template_trained.py   for methods that learn from data first
 ├── ml/                  models trained beforehand (weights not in git)
-│   ├── residual_learning_unet_crps.py   UNet from residual_learning/ (chosen on CRPS)
+│   ├── residual_learning_unet_crps.py   UNet from unet_implementations/ (chosen on CRPS)
 │   ├── residual_learning_unet_avg.py    the same UNet, chosen on the 9-metric average
 │   ├── direct_unet_crps.py   the non-residual UNet (mean predicted directly), chosen on CRPS
 │   ├── direct_unet_avg.py    the same direct UNet, chosen on the 9-metric average
@@ -69,7 +69,7 @@ ML methods work like joint methods, with three differences: their weights
 are never committed, so `is_available()` says whether they are on this
 machine (the tests skip the method when they aren't); they apply their own
 std scaling, so the team calibration leaves them alone; and their training
-lives in the owner's own folder (e.g. `residual_learning/`).
+lives in the owner's own folder (e.g. `unet_implementations/`).
 
 Inputs:
 
