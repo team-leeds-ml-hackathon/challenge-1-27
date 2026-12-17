@@ -23,6 +23,7 @@ analysis that compares every method.
 ## Contents
 
 - [What we are doing](#what-we-are-doing)
+- [Results at a glance](#results-at-a-glance)
 - [Quick start](#quick-start)
 - [How the pipeline fits together](#how-the-pipeline-fits-together)
 - [Repository map](#repository-map)
@@ -80,6 +81,34 @@ calibration uses self-supervised holes, never the hidden test values. ML
 methods apply their own saved std calibration. The scoring server is used only
 to compare methods; its error maps contain ground truth and are **never** used
 for training or tuning.
+
+## Results at a glance
+
+The saved topography comparison (32 methods, official server scores; see
+[notebook 04](notebooks/04_method_comparison.ipynb) and
+[`official_scores.csv`](notebooks/comparison_results/topography_2026-12-17/official_scores.csv))
+gives:
+
+- **Best 9-metric score:** `residual_learning_unet_synthetic_data`, 0.731
+  (lower is better; 1.0 = `biharmonic+baseline`).
+- **Winner of each mask kind** (lowest mean rank over the nine metrics, every
+  metric weighted equally):
+
+| Mask kind | Winner |
+|---|---|
+| `scan_lines` | `gp` |
+| `random_lines` | `residual_learning_unet_synthetic_data` |
+| `lakes` | `residual_learning_unet_extra_data_avg` |
+| `blobs` | `residual_learning_unet_synthetic_data` |
+| `dropped_pixels` | `kriging+disagreement` |
+| `cutoff` | `residual_learning_unet_150ep` |
+
+The residual U-Net family is strongest on the mean; the Gaussian process wins
+scan lines and has the lowest calibration error; U-FRIN has the best
+uncertainty-error correlation but the weakest mean among the learned models.
+See [Methods in the pipeline](#methods-in-the-pipeline) for the method names and
+[notebook 04](notebooks/04_method_comparison.ipynb) for the full tables and
+winner plots.
 
 ## Quick start
 
