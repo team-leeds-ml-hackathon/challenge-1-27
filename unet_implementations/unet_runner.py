@@ -48,40 +48,34 @@ class Prediction(NamedTuple):
 # =============================================================================
 # Loading a trained model (once, then kept for every later image)
 # =============================================================================
-LOADED = {}     # (model_dir, model_file) -> (model, std scale, device)
+LOADED = {}     # model_dir -> (model, std scale, device)
 
 
-def load_model(model_dir, model_file="model.pt"):
-    """
-    The trained (EMA) UNet in model_dir (inside unet_implementations/), its std
-    scale k and the device. model_file can name another weights file in the
-    same folder, e.g. "best_model.pt" or "last_model.pt" in a results/ run.
-    """
-    key = (model_dir, model_file)
-    if key not in LOADED:
+def load_model(model_dir):
+    """The trained (EMA) UNet in model_dir (inside unet_implementations/), its std scale k and the device."""
+    if model_dir not in LOADED:
         device = pick_device()
         folder = os.path.join(UNET_DIR, model_dir)
-        model, _ = load_unet(os.path.join(folder, model_file), device)   # residual or direct, as trained
+        model, _ = load_unet(os.path.join(folder, "model.pt"), device)   # residual or direct, as trained
         with open(os.path.join(folder, "calibration.json")) as f:
             std_scale = json.load(f)["std_scale"]
-        LOADED[key] = (model, std_scale, device)
-    return LOADED[key]
+        LOADED[model_dir] = (model, std_scale, device)
+    return LOADED[model_dir]
 
 
 # =============================================================================
 # One image: the team pipeline's joint-method interface
 # =============================================================================
-def predict_with(model_dir, masked_image, mask, model_file="model.pt"):
+def predict_with(model_dir, masked_image, mask):
     """
-    Mean and std for one image, in its own units, with the model in model_dir
-    (model_file: the weights file in it, see load_model).
+    Mean and std for one image, in its own units, with the model in model_dir.
         masked_image : 2D array, NaN at missing pixels
         mask         : 2D bool array, True = missing
     Returns Prediction(mean, std), both 2D float arrays of the image's shape.
     The inputs are not changed. H and W must divide by 16 (the UNet halves
     them 4 times).
     """
-    model, std_scale, device = load_model(model_dir, model_file)
+    model, std_scale, device = load_model(model_dir)
     image = np.asarray(masked_image, dtype=np.float64)
     mask = np.asarray(mask, dtype=bool)
 

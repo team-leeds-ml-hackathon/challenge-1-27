@@ -59,18 +59,26 @@ epochs, so it can be re-validated on all 9 metrics without retraining.
 8. **Testing**: the scoring server, through the team notebook.
 
 `pipeline.ipynb` shows every step with plots: the data, the masks, the
-training samples, training per epoch, the two models and an example of each
+training samples, training per epoch, the two residual models and an example of each
 on the hackathon images.
 
-## The two models
+## The models
 
-Both come from the same training run. The re-validation picked the same
-epoch (75), so they differ only in the std scale k:
+Two training runs with the same data and seed: residual (`results/unet_main/`)
+and direct (`results/unet_direct/`). Each was chosen two ways; every choice
+picked epoch 75, so the two models of a run differ only in the std scale k.
+Scores on the 144 validation samples (`compare_unets.ipynb`); the average
+score is relative to biharmonic + constant std (1.0 = as good, lower is better):
 
-| Model | Chosen on | k | Validation CRPS | Coverage at 90% |
-|---|---|---|---|---|
-| `residual_learning_unet_crps` | CRPS | 1.06 | 0.0240 | 0.85 |
-| `residual_learning_unet_avg` | average of the 9 metrics | 1.26 | 0.0242 | 0.89 |
+| Model | Type | Chosen on | k | Validation CRPS | Coverage at 90% | Average score |
+|---|---|---|---|---|---|---|
+| `residual_learning_unet_crps` | residual | CRPS | 1.06 | 0.0240 | 0.85 | 0.914 |
+| `residual_learning_unet_avg` | residual | average of the 9 metrics | 1.26 | 0.0242 | 0.89 | **0.751** |
+| `direct_unet_crps` | direct | CRPS | 1.00 | 0.0247 | 0.88 | 0.790 |
+| `direct_unet_avg` | direct | average of the 9 metrics | 1.06 | 0.0248 | 0.90 | 0.767 |
+
+The residual UNet fills more accurately (nRMSE 0.0449 vs 0.0461, PSNR
+31.6 vs 30.6 dB); the direct UNet's std follows its error slightly better.
 
 Each one is in `models/<name>/`: `model.pt` (the weights, about 30 MB, not
 in git) and `calibration.json` (k and how it was chosen).
@@ -134,7 +142,7 @@ Model names: `residual_learning_unet_crps` / `_avg` and `direct_unet_crps` / `_a
 | `metrics.py`, `revalidate_unet_avg.py` | the 9 metrics and the re-validation |
 | `unet_runner.py`, `residual_learning_unet_*.py`, `direct_unet_*.py` | prediction for the pipeline |
 | `pipeline.ipynb` | the whole pipeline, step by step |
-| `compare_unets.ipynb` | residual vs direct, then the winner vs the final model (server cell off by default) |
+| `compare_unets.ipynb` | residual vs direct on the validation scans |
 
 ## Datasets used
 
