@@ -1,7 +1,7 @@
 """Residual-learning UNet (chosen on CRPS): mean and std from a trained network.
 
 The model, its training and its prediction steps live in the repository's
-``residual_learning/`` folder (see its README.md); this file only connects
+``unet_implementations/`` folder (see its README.md); this file only connects
 that folder's ``predict`` to the pipeline. In short, for each image:
 
 1. scale it to 0-1 from its visible pixels,
@@ -14,7 +14,7 @@ It was trained with Gaussian CRPS / data range as the loss, and the saved
 model is the epoch with the best validation CRPS. Its std is already
 scaled, so the team calibration leaves it alone.
 
-The trained model is in ``residual_learning/models/residual_learning_unet_crps/``:
+The trained model is in ``unet_implementations/models/residual_learning_unet_crps/``:
 ``model.pt`` (not in git) and ``calibration.json``. Without the weights,
 ``is_available`` returns False and the tests skip this method. torch is
 needed (the ``ml`` extra).
@@ -32,7 +32,7 @@ import numpy as np
 from ..data import REPO_ROOT
 from ..interface import ImageInfo, Prediction
 
-FOLDER = REPO_ROOT / "residual_learning"            # the self-contained UNet folder
+FOLDER = REPO_ROOT / "unet_implementations"            # the self-contained UNet folder
 MODEL_DIR = FOLDER / "models" / "residual_learning_unet_crps"   # model.pt + calibration.json
 
 

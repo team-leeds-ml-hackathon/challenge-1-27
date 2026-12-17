@@ -1,17 +1,16 @@
 """
-residual_learning_unet_crps.py: the CRPS-chosen UNet as a joint method for the team pipeline.
-Like the Gaussian process (src/trustfill/joint/gp.py), it fills in ONE image
-and returns one mean array and one std array, in the image's own units:
+unet_runner.py: loads a trained UNet from models/<name>/ and fills in one
+image with it. The shared steps behind the four model files:
 
-    from residual_learning_unet_crps import predict
-    mean, std = predict(masked_image, mask, info=info)
+    residual_learning_unet_crps.py   residual UNet, chosen on CRPS
+    residual_learning_unet_avg.py    residual UNet, chosen on the 9-metric average
+    direct_unet_crps.py              direct (non-residual) UNet, chosen on CRPS
+    direct_unet_avg.py               direct UNet, chosen on the 9-metric average
 
-    # every image of a dataset, with the pipeline (residual_learning/ on the Python path):
-    predictions = run_method(predict, data, infos, method_name="unet")
-
-The trained model is in models/residual_learning_unet_crps/ (model.pt, git-ignored, and
-calibration.json with the std scale k), copied there from results/unet_main/;
-to use another one, change CONFIG["model_dir"].
+Each of them only names its folder in models/ and calls predict_with. A
+model folder holds model.pt (the weights, git-ignored) and calibration.json
+(the std scale k); run_unet_training.py with CONFIG["save_to_models"] = True
+puts them there. Whether the UNet is residual or direct is read from model.pt.
 
 The steps are exactly those of training (training_samples.make_sample),
 without the extra mask:
@@ -34,15 +33,10 @@ import numpy as np
 import torch
 
 from training_samples import denormalise, normalise
-from unet_model import UNet, pick_device
+from unet_model import load_unet, pick_device
 from utils import biharmonic_fill
 
 UNET_DIR = os.path.dirname(os.path.abspath(__file__))
-
-
-CONFIG = {
-    "model_dir": "models/residual_learning_unet_crps",   # model.pt + calibration.json, inside residual_learning/
-}
 
 
 class Prediction(NamedTuple):
@@ -52,25 +46,23 @@ class Prediction(NamedTuple):
 
 
 # =============================================================================
-# Loading the trained model (once, then kept for every later image)
+# Loading a trained model (once, then kept for every later image)
 # =============================================================================
-LOADED = {}     # model_dir -> (model, std scale, device)
+LOADED = {}     # (model_dir, model_file) -> (model, std scale, device)
 
 
-def load_model():
-    """The trained (EMA) UNet, its std scale k and the device, loaded on first use."""
-    cfg = CONFIG
-    key = cfg["model_dir"]
+def load_model(model_dir, model_file="model.pt"):
+    """
+    The trained (EMA) UNet in model_dir (inside unet_implementations/), its std
+    scale k and the device. model_file can name another weights file in the
+    same folder, e.g. "best_model.pt" or "last_model.pt" in a results/ run.
+    """
+    key = (model_dir, model_file)
     if key not in LOADED:
         device = pick_device()
-        model_dir = os.path.join(UNET_DIR, cfg["model_dir"])
-        # weights_only=False: the file also holds the CONFIG dict; it is our own file
-        checkpoint = torch.load(os.path.join(model_dir, "model.pt"), map_location=device, weights_only=False)
-        model = UNet(base_channels=checkpoint["config"]["base_channels"])
-        model.load_state_dict(checkpoint["state_dict"])
-        model.to(device).eval()
-
-        with open(os.path.join(model_dir, "calibration.json")) as f:
+        folder = os.path.join(UNET_DIR, model_dir)
+        model, _ = load_unet(os.path.join(folder, model_file), device)   # residual or direct, as trained
+        with open(os.path.join(folder, "calibration.json")) as f:
             std_scale = json.load(f)["std_scale"]
         LOADED[key] = (model, std_scale, device)
     return LOADED[key]
@@ -79,17 +71,17 @@ def load_model():
 # =============================================================================
 # One image: the team pipeline's joint-method interface
 # =============================================================================
-def predict(masked_image, mask, *, info):
+def predict_with(model_dir, masked_image, mask, model_file="model.pt"):
     """
-    Mean and std for one image, in its own units.
+    Mean and std for one image, in its own units, with the model in model_dir
+    (model_file: the weights file in it, see load_model).
         masked_image : 2D array, NaN at missing pixels
         mask         : 2D bool array, True = missing
-        info         : the pipeline's ImageInfo (not used: the same model for every mask type)
     Returns Prediction(mean, std), both 2D float arrays of the image's shape.
     The inputs are not changed. H and W must divide by 16 (the UNet halves
     them 4 times).
     """
-    model, std_scale, device = load_model()
+    model, std_scale, device = load_model(model_dir, model_file)
     image = np.asarray(masked_image, dtype=np.float64)
     mask = np.asarray(mask, dtype=bool)
 
