@@ -15,16 +15,24 @@ import hashlib
 import json
 import re
 import subprocess
+import time
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import httpx  # installed with gradio_client; the scoring client's network errors are httpx errors
 import numpy as np
 import pandas as pd
 
 from ._vendor import scoring_client as ch
 from .data import DATA_DIR, REPO_ROOT
+
+# The scoring client's network library waits only 5 s for each step of an
+# upload, which a slow or busy connection can exceed. Give it longer, and try
+# a failed request again a couple of times.
+NETWORK_TIMEOUT_S = 120
+RETRY_WAITS_S = [30, 60]  # seconds to wait before each new try
 
 OFFICIAL_METRICS = list(ch.METRICS)
 SCORE_COLUMNS = [
@@ -38,9 +46,22 @@ SCORE_COLUMNS = [
 ]
 
 
+def _use_longer_timeout() -> None:
+    """Give the scoring client's connection a longer network timeout.
+
+    The organisers' client (not edited) makes its connection on first use, and
+    passes ``httpx_kwargs`` on to every upload and download.
+    """
+
+    ch._server().httpx_kwargs.setdefault("timeout", NETWORK_TIMEOUT_S)
+
+
 def download_dataset(dataset: str) -> None:
     """Download one masked dataset into data/ (skipped if already there)."""
 
+    # Only connect when the file is missing, so offline work still runs.
+    if not (DATA_DIR / f"{dataset}.npz").exists():
+        _use_longer_timeout()
     ch.get_data(dataset, data_dir=str(DATA_DIR))
 
 
@@ -58,6 +79,29 @@ def score_official(
     for, are shown in the notebook and returned in the result. They contain
     ground truth: look at them, but never use them for training or tuning.
     """
+
+    _use_longer_timeout()
+    for wait in RETRY_WAITS_S:
+        try:
+            return _check(predictions, dataset, maps_per_group)
+        except httpx.TransportError as error:
+            # Timeouts and dropped connections. Sending again is safe: there
+            # is no limit on scoring requests.
+            print(
+                f"Scoring request failed ({type(error).__name__}); trying again in {wait} s ...",
+                flush=True,
+            )
+            time.sleep(wait)
+    # Last try: if this one fails too, the error is shown.
+    return _check(predictions, dataset, maps_per_group)
+
+
+def _check(
+    predictions: Mapping[str, Mapping[str, np.ndarray]],
+    dataset: str,
+    maps_per_group: int,
+) -> dict[str, Any]:
+    """One scoring request through the organisers' client."""
 
     # The client only asks the server for maps when show_maps is True.
     return ch.check(
