@@ -15,7 +15,8 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 
 from ..scoring import OFFICIAL_METRICS
-from .tables import BETTER, GROUPS, metric_by_group, metric_errors, model_family, overall_table, score_by_group
+from .tables import (BETTER, GROUPS, METRIC_GROUPS, metric_by_group, metric_errors, model_family, overall_table,
+                     normalised_group_errors, score_by_group, winners_by_group, winners_by_metric)
 
 # A colour-blind-checked categorical palette, used in this order.
 MODEL_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -253,6 +254,178 @@ def plot_metric_heatmap(scores: pd.DataFrame, dataset: str, metric: str) -> Figu
         spine.set_visible(False)
     ax.set_title(f"{dataset}: {metric} per mask kind ({BETTER[metric]}; box = best, "
                  "darker = further from the best)", fontsize=10, color=TEXT, loc="left")
+    return fig
+
+
+def plot_winners(scores: pd.DataFrame, dataset: str) -> Figure:
+    """Only the winners: for each mask kind, the method with the lowest mean rank over the
+    9 metrics (every metric weighted equally), with its raw server values."""
+
+    table = winners_by_group(scores, dataset)
+    colours = model_colours(list(dict.fromkeys(table["winner"])))
+    columns = [*OFFICIAL_METRICS, "mean rank"]
+
+    fig, ax = plt.subplots(figsize=(13, 1.3 + 0.45 * len(table)), constrained_layout=True)
+    ax.set_xlim(-0.5, len(columns) - 0.5)
+    ax.set_ylim(len(table) - 0.5, -0.5)
+    for row, (group, winner) in enumerate(zip(table.index, table["winner"])):
+        ax.add_patch(plt.Rectangle((-0.5, row - 0.4), len(columns), 0.8, color=colours[winner], alpha=0.15, linewidth=0))
+        for col, column in enumerate(columns):
+            value = float(table.loc[group, column])
+            text = f"{value:.1f}" if column == "mean rank" else f"{value:.4g}"
+            ax.text(col, row, text, ha="center", va="center", fontsize=8, color=TEXT)
+    ax.set_xticks(range(len(columns)), [f"{c}\n({BETTER[c]})" if c in BETTER else f"{c}\n(of {scores['model'].nunique()} methods)"
+                                        for c in columns], fontsize=7)
+    ax.xaxis.tick_top()
+    ax.set_yticks(range(len(table)), [f"{group}:  {winner}" for group, winner in zip(table.index, table["winner"])],
+                  fontsize=9)
+    ax.tick_params(length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.set_title(f"{dataset}: the winner of each mask kind (lowest mean rank over the 9 metrics, all weighted "
+                 "equally) and its server values", fontsize=10, color=TEXT, loc="left")
+    return fig
+
+
+def plot_winners_by_metric(scores: pd.DataFrame, dataset: str) -> Figure:
+    """One different winner for each metric (tables.winners_by_metric) on every mask kind, one
+    panel per metric (raw server values), to see where the winners overlap and where they differ. In each
+    panel the method that won that metric is drawn bold; the others are faded. The last point is
+    the server's overall value (the mean over the mask kinds). Error-like metrics are on a log
+    scale, so all mask kinds fit."""
+
+    winners = winners_by_metric(scores, dataset)
+    models = list(dict.fromkeys(winners))
+    # Up to 9 lines: the 8 model colours plus a dark grey.
+    colours = dict(zip(models, [*MODEL_COLOURS, "#4d4d4d"]))
+    rows = scores[(scores["dataset"] == dataset) & (scores["group"] != "overall")]
+    groups = [g for g in GROUPS if g in set(rows["group"])]
+    x = np.arange(len(groups))
+    overall = scores[(scores["dataset"] == dataset) & (scores["group"] == "overall")].set_index("model")
+
+    fig, axes = plt.subplots(3, 3, figsize=(15, 11), constrained_layout=True)
+    for ax, metric in zip(axes.flat, OFFICIAL_METRICS):
+        values = rows.pivot(index="group", columns="model", values=metric).reindex(index=groups)
+        for model in models:
+            won = model == winners[metric]
+            ax.plot(x, values[model], color=colours[model], linewidth=2.5 if won else 1.2,
+                    alpha=1.0 if won else 0.45, marker="o", markersize=6 if won else 4,
+                    zorder=3 if won else 2, label=model)
+            ax.scatter([len(groups)], [overall.loc[model, metric]], marker="D", color=colours[model],
+                       s=110 if won else 50, alpha=1.0 if won else 0.45,
+                       edgecolor=TEXT if won else "white", linewidth=1.5 if won else 1, zorder=4 if won else 2)
+        ax.axvline(len(groups) - 0.5, color=GRID, linewidth=1)   # sets the mean apart
+        if metric in ["nrmse", "nmae", "crps", "calib_error"]:
+            ax.set_yscale("log")
+        if metric == "coverage_90":
+            ax.axhline(0.90, color=TEXT_SECONDARY, linestyle="--", linewidth=1)
+        ax.set_xticks([*x, len(groups)], [*(g.replace("_", "\n") for g in groups), "mean\n(overall)"], fontsize=8)
+        ax.set_title(f"{metric} ({BETTER[metric]})\nwinner: {winners[metric]}", fontsize=9, color=TEXT, loc="left")
+        _tidy(ax, "y")
+    handles, labels = axes.flat[0].get_legend_handles_labels()
+    for handle in handles:
+        handle.set_alpha(1.0)
+        handle.set_linewidth(2)
+    fig.legend(handles, labels, loc="outside lower center", ncol=min(len(models), 3), frameon=False, fontsize=9)
+    fig.suptitle(f"{dataset}: the winner of each metric on every mask kind (server values; bold = that "
+                 "panel's winner, diamond = mean over mask kinds)", fontsize=12, color=TEXT)
+    return fig
+
+
+def _winner_lines(ax: plt.Axes, values: pd.DataFrame, overall: pd.Series, colours: dict[str, str],
+                  bold: str | None) -> None:
+    """One line per model across the mask kinds, plus a diamond for its overall value; the
+    `bold` model stands out and the others are faded (all full strength if bold is None)."""
+
+    x = np.arange(len(values))
+    for model, colour in colours.items():
+        strong = bold is None or model == bold
+        ax.plot(x, values[model], color=colour, linewidth=2.5 if model == bold else 1.2 if bold else 1.6,
+                alpha=1.0 if strong else 0.45, marker="o", markersize=6 if model == bold else 4,
+                zorder=3 if model == bold else 2, label=model)
+        ax.scatter([len(x)], [overall[model]], marker="D", color=colour, s=110 if model == bold else 50,
+                   alpha=1.0 if strong else 0.45, edgecolor=TEXT if model == bold else "white",
+                   linewidth=1.5 if model == bold else 1, zorder=4 if model == bold else 2)
+    ax.axvline(len(x) - 0.5, color=GRID, linewidth=1)   # sets the mean apart
+    ax.set_xticks([*x, len(x)], [*(g.replace("_", "\n") for g in values.index), "mean\n(overall)"], fontsize=8)
+    _tidy(ax, "y")
+
+
+def plot_winners_by_metric_group(scores: pd.DataFrame, dataset: str) -> Figure:
+    """The 9 metric winners (tables.winners_by_metric), one row per kind of metric (Accuracy,
+    Structure, Uncertainty): each metric's raw server values, then the row's mean normalised
+    error (tables.normalised_group_errors: 0 = best of all methods, 1 = worst)."""
+
+    winners = winners_by_metric(scores, dataset)
+    models = list(dict.fromkeys(winners))
+    colours = dict(zip(models, [*MODEL_COLOURS, "#4d4d4d"]))   # up to 9 lines: 8 colours plus a dark grey
+    rows = scores[(scores["dataset"] == dataset) & (scores["group"] != "overall")]
+    groups = [g for g in GROUPS if g in set(rows["group"])]
+    overall = scores[(scores["dataset"] == dataset) & (scores["group"] == "overall")].set_index("model")
+    normalised = normalised_group_errors(scores, dataset)
+    normalised_overall = normalised[normalised["group"] == "overall"].set_index("model")
+    normalised = normalised[normalised["group"] != "overall"]
+
+    ncols = max(len(metrics) for metrics in METRIC_GROUPS.values()) + 1
+    fig, axes = plt.subplots(len(METRIC_GROUPS), ncols, figsize=(4.4 * ncols, 4.2 * len(METRIC_GROUPS)),
+                             constrained_layout=True)
+    for row, (name, metrics) in enumerate(METRIC_GROUPS.items()):
+        for col, metric in enumerate(metrics):
+            ax = axes[row, col]
+            values = rows.pivot(index="group", columns="model", values=metric).reindex(index=groups)
+            _winner_lines(ax, values, overall[metric], colours, bold=winners[metric])
+            if metric in ["nrmse", "nmae", "crps", "calib_error"]:
+                ax.set_yscale("log")
+            if metric == "coverage_90":
+                ax.axhline(0.90, color=TEXT_SECONDARY, linestyle="--", linewidth=1)
+            ax.set_title(f"{name}: {metric} ({BETTER[metric]})\nwinner: {winners[metric]}",
+                         fontsize=9, color=TEXT, loc="left")
+        ax = axes[row, -1]   # the averages line up in the last column
+        values = normalised.pivot(index="group", columns="model", values=name).reindex(index=groups)
+        _winner_lines(ax, values, normalised_overall[name], colours, bold=None)
+        ax.set_ylim(-0.05, 1.05)
+        ax.set_title(f"{name}: average of its metrics\nnormalised error (0 = best method, 1 = worst)",
+                     fontsize=9, color=TEXT, loc="left", fontweight="bold")
+        for ax in axes[row, len(metrics):-1]:
+            ax.set_visible(False)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    for handle in handles:
+        handle.set_alpha(1.0)
+        handle.set_linewidth(2)
+    fig.legend(handles, labels, loc="outside lower center", ncol=5, frameon=False, fontsize=9)
+    fig.suptitle(f"{dataset}: the 9 metric winners by kind of metric (server values; bold = that panel's winner, "
+                 "diamond = mean over mask kinds; last panel of each row = the row's normalised average)",
+                 fontsize=12, color=TEXT)
+    return fig
+
+
+def plot_group_averages(scores: pd.DataFrame, dataset: str) -> Figure:
+    """The 9 metric winners side by side on the three averages (Accuracy, Structure, Uncertainty):
+    each the mean normalised error of its metrics (tables.normalised_group_errors: 0 = best of all
+    methods, 1 = worst), per mask kind, with the mean over mask kinds as a diamond."""
+
+    winners = winners_by_metric(scores, dataset)
+    colours = dict(zip(dict.fromkeys(winners), [*MODEL_COLOURS, "#4d4d4d"]))   # up to 9: 8 colours plus a dark grey
+    groups = [g for g in GROUPS if g != "overall"]
+    normalised = normalised_group_errors(scores, dataset)
+    normalised_overall = normalised[normalised["group"] == "overall"].set_index("model")
+    normalised = normalised[normalised["group"] != "overall"]
+
+    fig, axes = plt.subplots(1, len(METRIC_GROUPS), figsize=(6 * len(METRIC_GROUPS), 5), sharey=True,
+                             constrained_layout=True)
+    for ax, (name, metrics) in zip(axes, METRIC_GROUPS.items()):
+        values = normalised.pivot(index="group", columns="model", values=name)
+        values = values.reindex(index=[g for g in groups if g in values.index])
+        _winner_lines(ax, values, normalised_overall[name], colours, bold=None)
+        ax.set_ylim(-0.05, 1.05)
+        ax.set_title(f"{name}\n(average of {', '.join(metrics)})", fontsize=11, color=TEXT, loc="left",
+                     fontweight="bold")
+    axes[0].set_ylabel("normalised error (0 = best method, 1 = worst)", fontsize=9, color=TEXT_SECONDARY)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=5, frameon=False, fontsize=9)
+    fig.suptitle(f"{dataset}: the 9 metric winners on each kind of metric (lower is better; "
+                 "diamond = mean over mask kinds)", fontsize=12, color=TEXT)
     return fig
 
 

@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from trustfill.analysis import runner
-from trustfill.analysis.tables import best_by_group, metric_errors, ranking, ratios_to_reference, speed_table
+from trustfill.analysis.tables import (best_by_group, metric_errors, ranking, ratios_to_reference, speed_table,
+                                       normalised_group_errors, winners_by_group, winners_by_metric)
 from trustfill.interface import MASK_KINDS
 from trustfill.scoring import OFFICIAL_METRICS
 
@@ -110,3 +111,39 @@ def _info(image_id, mask):
     from trustfill.interface import ImageInfo
     return ImageInfo(dataset="topography", image_id=image_id, mask_kind="blobs",
                      missing_fraction=float(mask.mean()), seed=0)
+
+
+def test_winners_by_group_weights_every_metric_equally():
+    rows = []
+    for group in [*MASK_KINDS, "overall"]:
+        rows.append({"model": "good", "dataset": "topography", "group": group, **fake_metrics(0.1)})
+        # Best on crps only, worse on the other 8: loses on the mean rank.
+        rows.append({"model": "crps_only", "dataset": "topography", "group": group,
+                     **fake_metrics(0.3), "crps": 0.01})
+    table = winners_by_group(pd.DataFrame(rows), "topography")
+    assert list(table.index) == list(MASK_KINDS)
+    assert set(table["winner"]) == {"good"}
+    assert all(table["mean rank"] == (8 * 1 + 2) / 9)   # 1st on 8 metrics, 2nd on crps
+    assert table.loc[MASK_KINDS[0], "crps"] == 0.1   # the server value, unchanged
+
+
+def test_winners_by_metric_gives_each_metric_a_different_model():
+    rows = []
+    for i in range(12):
+        for group in [*MASK_KINDS, "overall"]:
+            rows.append({"model": f"m{i}", "dataset": "topography", "group": group, **fake_metrics(0.1 + 0.01 * i)})
+    winners = winners_by_metric(pd.DataFrame(rows), "topography")
+    assert list(winners.index) == list(OFFICIAL_METRICS)
+    assert list(winners) == [f"m{i}" for i in range(9)]   # m0 is best everywhere, so each next metric takes the next best
+
+
+def test_normalised_group_errors_run_from_best_to_worst():
+    rows = []
+    for model, error in [("best", 0.1), ("middle", 0.2), ("worst", 0.3)]:
+        for group in [*MASK_KINDS, "overall"]:
+            rows.append({"model": model, "dataset": "topography", "group": group, **fake_metrics(error)})
+    table = normalised_group_errors(pd.DataFrame(rows), "topography").set_index(["group", "model"])
+    for name in ["Accuracy", "Structure", "Uncertainty"]:
+        assert table.loc[("overall", "best"), name] == 0
+        assert table.loc[("overall", "worst"), name] == 1
+        assert 0 < table.loc[("overall", "middle"), name] < 1
