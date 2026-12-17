@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from trustfill.analysis import runner
-from trustfill.analysis.tables import metric_errors, ranking, ratios_to_reference
+from trustfill.analysis.tables import best_by_group, metric_errors, ranking, ratios_to_reference, speed_table
 from trustfill.interface import MASK_KINDS
 from trustfill.scoring import OFFICIAL_METRICS
 
@@ -44,6 +44,25 @@ def test_ratios_and_ranking():
     assert list(ranking(ratios).index) == ["better", "ref"]
 
 
+def test_best_by_group_and_speed_table():
+    rows = []
+    for model, error in [("biharmonic+baseline", 0.2), ("gp", 0.1)]:
+        for group in [*MASK_KINDS, "overall"]:
+            rows.append({"model": model, "dataset": "topography", "group": group, **fake_metrics(error),
+                         "seconds": 30.0})
+    scores = pd.DataFrame(rows)
+    best = best_by_group(scores, "topography")
+    assert best.loc["overall", "best mean + std (crps)"].startswith("gp ")
+    speed = speed_table(scores, "topography")
+    assert list(speed.index) == ["gp", "biharmonic+baseline"]
+    assert speed.loc["gp", "seconds per image"] == 10.0   # 30 s over n = 3 images
+
+
+def test_all_pairs_are_every_combination():
+    from trustfill import RECONSTRUCTORS, UQ_METHODS
+    assert len(set(runner.all_pairs())) == len(RECONSTRUCTORS) * len(UQ_METHODS)
+
+
 def test_score_models_saves_scores_and_skips_a_failing_model(monkeypatch, tmp_path):
     size = 16
     mask = np.zeros((size, size), dtype=bool)
@@ -53,8 +72,11 @@ def test_score_models_saves_scores_and_skips_a_failing_model(monkeypatch, tmp_pa
             for i in range(2)}
     manifest = {sid: {"mask_type": "blobs", "missing_fraction": float(mask.mean())} for sid in data}
 
+    calls = []
+
     def fake_score(predictions, dataset, *, maps_per_group):
-        assert maps_per_group == 0   # never ask for error maps (they hold ground truth)
+        assert maps_per_group == 0   # no error maps unless asked for (they hold ground truth)
+        calls.append(dataset)
         return {"overall": fake_metrics(0.1), "by_group": {"blobs": fake_metrics(0.1)}}
 
     def broken(masked_image, mask, *, info):
@@ -76,6 +98,12 @@ def test_score_models_saves_scores_and_skips_a_failing_model(monkeypatch, tmp_pa
     assert set(scores["group"]) == {"overall", "blobs"}
     assert runner.load_scores(run_dir).shape == scores.shape
     assert runner.latest_run_dir(tmp_path) == run_dir
+    assert scores["seconds"].notna().all()
+
+    # Carrying on in the same folder skips what is already scored.
+    scores_again, _ = runner.score_models(["biharmonic+baseline"], ["topography"], run_dir=run_dir)
+    assert len(calls) == 1
+    assert scores_again.shape == scores.shape
 
 
 def _info(image_id, mask):
